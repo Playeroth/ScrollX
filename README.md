@@ -1,5 +1,8 @@
-## Fork of ShareX
-Removes every other tool, but keeps Scrolling Region captures with extended features for more use.
+<p align="center">
+  <img src="assets/ScrollX_Logo.png" alt="ScrollX logo" width="128">
+</p>
+
+ScrollX is a ShareX fork focused on scrolling captures, with extended features for more control.
 
 Example extended features:
 - Scroll Amount: Removes limit of 'Scroll Amount' that was only until 6.
