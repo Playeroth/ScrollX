@@ -7,6 +7,7 @@ Example extended features:
 - Option for 'max Columns': captured stitch passing the threshold will then go to next row instead, having a horizontal look rather full vertical.
 - Better cancel: Right Mouse Click or ESC to cancel capture.
 - Reinforce on not auto cancel: Does not make the capture cancel itself out of nowhere despite clearly having region to scroll. Does not cancel if moouse is out of range either.
+- CTRL + MWheel: lets you now zoom in or out to view the capture because that isnt on main sharex.
 
 # ScrollX
 
