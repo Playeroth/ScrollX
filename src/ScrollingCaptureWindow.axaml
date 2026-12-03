@@ -497,8 +497,12 @@
                         </Grid>
 
                         <StackPanel Grid.Row="2" Spacing="8">
-                            <CheckBox x:Name="AutoScrollTopInput" Content="{x:Static localization:Strings.ScrollingCaptureWindow_Automatically_scroll_to_top}"/>
-                            <CheckBox x:Name="AutoIgnoreBottomEdgeInput" Content="{x:Static localization:Strings.ScrollingCaptureWindow_Auto_ignore_bottom_edge}"/>
+                            <CheckBox x:Name="AutoScrollTopInput"
+                                      Content="{x:Static localization:Strings.ScrollingCaptureWindow_Automatically_scroll_to_top}"
+                                      ToolTip.Tip="{x:Static localization:Strings.ScrollingCaptureWindow_Automatically_scroll_to_top_tooltip}"/>
+                            <CheckBox x:Name="AutoIgnoreBottomEdgeInput"
+                                      Content="{x:Static localization:Strings.ScrollingCaptureWindow_Auto_ignore_bottom_edge}"
+                                      ToolTip.Tip="{x:Static localization:Strings.ScrollingCaptureWindow_Auto_ignore_bottom_edge_tooltip}"/>
                             <CheckBox x:Name="ShowRegionInput" Content="{x:Static localization:Strings.ScrollingCaptureWindow_Show_capture_region}"/>
                         </StackPanel>
 
