@@ -13,6 +13,8 @@ Removes every other tool, but keeps Scrolling Capture with extended features for
 - Reinforce on not auto cancel: Does not make the capture cancel itself out of nowhere despite clearly having region to scroll. Does not cancel if moouse is out of range either.
 - CTRL + MWheel: lets you now zoom in or out to view the capture because that isnt on main sharex.
 
+## Disclaimer
+Yes unfortunately for some i used LLM to do this Fork. So i won't tell i did it nor i worked on it, though i directed it and is my responsability. Despite that, it was able to fullful my wish of using that tool solely on scrolling and provide more usefull cases to use, plus less annoying auto-cancel that was happening. No assets or media generated, the limit is always code for tools. Logo edited by myself.
 ## Capture a page
 
 1. Open the app you want to capture, launch ScrollX, then click **Capture**.
@@ -21,6 +23,8 @@ Removes every other tool, but keeps Scrolling Capture with extended features for
 4. Hold **Ctrl** and use the mouse wheel to zoom in or out in the preview. Use **Save PNG…** to choose a local file or **Copy** to put the image on the Windows clipboard.
 
 Use **Options** to adjust the scroll method, delays, and capture border. The app stores these settings in `%LOCALAPPDATA%\ScrollX\settings.json`.
+
+
 
 ## Build and run
 
