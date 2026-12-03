@@ -104,14 +104,29 @@ public partial class ScrollingCaptureWindow : Window
             // Let the compositor remove the window before the picker takes its desktop snapshot.
             await Task.Delay(32, _selectionCancellation.Token);
 
-            if (await CapturePicker.SelectAsync(_selectionCancellation.Token) is { } selection)
+            bool forumMode = _capture.Options.DiscordForumCapture;
+            CapturePicker.Selection? selection = await CapturePicker.SelectAsync(_selectionCancellation.Token,
+                hint: forumMode ? Localization.Strings.ScrollingCaptureWindow_Forum_output_hint : null);
+            if (selection is { } captureArea)
             {
-                await CaptureSelectedWindowAsync(selection);
+                if (!forumMode)
+                {
+                    await CaptureSelectedWindowAsync(captureArea);
+                    return;
+                }
+
+                await Task.Delay(32, _selectionCancellation.Token);
+                if (await CapturePicker.SelectAsync(_selectionCancellation.Token, captureArea,
+                    Localization.Strings.ScrollingCaptureWindow_Forum_region_hint) is { } forumArea)
+                {
+                    // Keep the second picker's HUD out of the whole-window snapshot.
+                    await Task.Delay(32, _selectionCancellation.Token);
+                    await CaptureSelectedWindowAsync(captureArea, forumArea.Bounds);
+                    return;
+                }
             }
-            else
-            {
-                StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Selection_cancelled;
-            }
+
+            StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Selection_cancelled;
         }
         catch (OperationCanceledException) when (_closeRequested)
         {
@@ -136,7 +151,7 @@ public partial class ScrollingCaptureWindow : Window
         }
     }
 
-    private async Task CaptureSelectedWindowAsync(CapturePicker.Selection selection)
+    private async Task CaptureSelectedWindowAsync(CapturePicker.Selection selection, System.Drawing.Rectangle? forumBounds = null)
     {
         ResultSizeText.Text = string.Empty;
         ResetPreview();
@@ -146,7 +161,7 @@ public partial class ScrollingCaptureWindow : Window
 
         try
         {
-            SetStatus(await _capture.StartCapture(selection));
+            SetStatus(await _capture.StartCapture(selection, forumBounds));
             if (!_closeRequested && _capture.Options.StitchRows &&
                 !await Task.Run(_capture.TryArrangeResultInColumns))
             {
@@ -198,6 +213,11 @@ public partial class ScrollingCaptureWindow : Window
                 StatusIcon.Glyph = CaptureIcon.Ready;
                 StatusIcon.Foreground = Brushes.LightGray;
                 StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Capture_cancelled;
+                break;
+            case ScrollingCaptureStatus.ForumGridNotFound:
+                StatusIcon.Glyph = CaptureIcon.Warning;
+                StatusIcon.Foreground = Brushes.Goldenrod;
+                StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Forum_grid_not_found;
                 break;
         }
     }
@@ -372,6 +392,7 @@ public partial class ScrollingCaptureWindow : Window
         options.ShowRegion = ShowRegionInput.IsChecked == true;
         options.AutoIgnoreBottomEdge = AutoIgnoreBottomEdgeInput.IsChecked == true;
         options.StitchRows = StitchRowsInput.IsChecked == true;
+        options.DiscordForumCapture = DiscordForumCaptureInput.IsChecked == true;
         options.ImagesPerColumn = (int)Math.Clamp(ImagesPerColumnInput.Value ?? options.ImagesPerColumn, 1, ScrollingCaptureOptions.ImagesPerColumnLimit);
         OptionsOverlay.IsVisible = false;
 
@@ -398,9 +419,17 @@ public partial class ScrollingCaptureWindow : Window
         ShowRegionInput.IsChecked = options.ShowRegion;
         AutoIgnoreBottomEdgeInput.IsChecked = options.AutoIgnoreBottomEdge;
         StitchRowsInput.IsChecked = options.StitchRows;
+        DiscordForumCaptureInput.IsChecked = options.DiscordForumCapture;
         ImagesPerColumnInput.Value = options.ImagesPerColumn;
+        UpdateColumnSettingsVisibility();
         UpdateScrollAmountVisibility();
     }
+
+    private void OnColumnSettingsVisibilityChanged(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        UpdateColumnSettingsVisibility();
+
+    private void UpdateColumnSettingsVisibility() =>
+        ImagesPerColumnPanel.IsVisible = StitchRowsInput.IsChecked == true || DiscordForumCaptureInput.IsChecked == true;
 
     private void OnScrollMethodChanged(object? sender, SelectionChangedEventArgs e) => UpdateScrollAmountVisibility();
 

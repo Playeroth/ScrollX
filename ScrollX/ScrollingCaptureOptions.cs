@@ -51,6 +51,7 @@ namespace ScrollX
         public bool AutoIgnoreBottomEdge { get; set; } = true;
         public bool ShowRegion { get; set; } = true;
         public bool StitchRows { get; set; }
+        public bool DiscordForumCapture { get; set; }
         public int ImagesPerColumn { get; set; } = 6;
 
         internal static ScrollingCaptureOptions Load()
@@ -96,7 +97,8 @@ namespace ScrollX
         Failed,
         PartiallySuccessful,
         Successful,
-        Cancelled
+        Cancelled,
+        ForumGridNotFound
     }
 
     public enum ScrollMethod

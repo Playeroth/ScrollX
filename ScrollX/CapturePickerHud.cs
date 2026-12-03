@@ -30,8 +30,9 @@ internal sealed class CapturePickerHud : Canvas, IDisposable
     private readonly TextBlock _selectionText = new();
     private readonly StackPanel _magnifier;
     private readonly Border _selectionInfo;
+    private readonly Border? _hint;
 
-    internal CapturePickerHud(DrawingRectangle desktop, SKBitmap snapshot)
+    internal CapturePickerHud(DrawingRectangle desktop, SKBitmap snapshot, string? hint = null)
     {
         _desktop = desktop;
         _snapshot = snapshot;
@@ -83,6 +84,12 @@ internal sealed class CapturePickerHud : Canvas, IDisposable
         _selectionInfo.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Relative);
         Children.Add(_magnifier);
         Children.Add(_selectionInfo);
+        if (hint != null)
+        {
+            _hint = CreateBadge(new TextBlock { Text = hint }, HorizontalAlignment.Center);
+            _hint.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Relative);
+            Children.Add(_hint);
+        }
     }
 
     internal void Update(Window window, DrawingPoint cursor, DrawingRectangle selection)
@@ -93,6 +100,13 @@ internal sealed class CapturePickerHud : Canvas, IDisposable
 
         Point pointer = ToClient(window, cursor.X, cursor.Y);
         (Rect area, double scale) = GetMonitor(window, cursor.X, cursor.Y);
+        if (_hint is { } hint)
+        {
+            Size hintSize = PositionSize(hint, scale);
+            Position(hint, area.Center.X - hintSize.Width / 2, area.Top + 12 * scale,
+                area, hintSize, window.RenderScaling);
+        }
+
         Size size = PositionSize(_magnifier, scale);
         double offset = Offset * scale;
         double x = pointer.X + offset;

@@ -175,4 +175,16 @@
   <data name="ScrollingCaptureWindow_Stitch_rows_failed" xml:space="preserve">
     <value>The grid is too large. The vertical capture is available to save or copy.</value>
   </data>
+  <data name="ScrollingCaptureWindow_Discord_forum_capture" xml:space="preserve">
+    <value>Discord Forums capture (experimental)</value>
+  </data>
+  <data name="ScrollingCaptureWindow_Forum_grid_not_found" xml:space="preserve">
+    <value>Select the Discord Forums gallery with both side margins and at least one full row of cards.</value>
+  </data>
+  <data name="ScrollingCaptureWindow_Forum_output_hint" xml:space="preserve">
+    <value>Click Discord to include the whole window, or drag to select the capture area.</value>
+  </data>
+  <data name="ScrollingCaptureWindow_Forum_region_hint" xml:space="preserve">
+    <value>Drag around the scrolling forum gallery, including both side margins.</value>
+  </data>
 </root>
