@@ -46,7 +46,6 @@ internal static class NativeCapture
     internal static void PositionWindow(nint handle, Rectangle bounds) =>
         SetWindowPos(handle, 0, bounds.X, bounds.Y, bounds.Width, bounds.Height, 0x0014);
 
-    internal static void MoveCursor(Point point) => SetCursorPos(point.X, point.Y);
     internal static bool TryGetCursor(out Point point) => GetCursorPos(out point);
     internal static void Activate(nint window) => SetForegroundWindow(window);
     internal static bool IsForeground(nint window) => GetForegroundWindow() == window;
@@ -70,11 +69,29 @@ internal static class NativeCapture
         return lastPosition > info.Minimum ? info.Position >= lastPosition : null;
     }
 
-    internal static void SendScroll(nint window, int command) =>
-        SendMessageTimeout(window, 0x0115, command, 0, 0x0002, 200, out _);
+    internal const int WheelDelta = 120;
+    // The delta in WM_MOUSEWHEEL is a signed 16-bit value.
+    internal const int MaxWheelSteps = -short.MinValue / WheelDelta;
+
+    internal static bool SendScroll(nint window, int command) =>
+        SendMessageTimeout(window, 0x0115, command, 0, 0x0002, 200, out _) != 0;
 
     internal static void SendWheel(int delta) =>
         mouse_event(0x0800, 0, 0, unchecked((uint)delta), ScrollTrace.Enabled ? ScrollTrace.WheelTag : 0);
+
+    internal static bool SendWheelToWindow(nint root, Point point, int delta)
+    {
+        nint target = WindowFromPoint(point);
+        if (target == 0 || GetAncestor(target, 2) != root || !IsForeground(root))
+        {
+            return false;
+        }
+
+        // WM_MOUSEWHEEL uses signed screen coordinates, including on monitors left of the primary.
+        uint wheel = (uint)(ushort)delta << 16;
+        uint coordinates = ((uint)(ushort)point.Y << 16) | (ushort)point.X;
+        return PostMessage(target, 0x020A, (nuint)wheel, (nint)coordinates);
+    }
 
     internal static void PressKey(byte key)
     {
@@ -209,12 +226,12 @@ internal static class NativeCapture
     [DllImport("user32.dll")] private static extern nint WindowFromPoint(Point point);
     [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
-    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern bool GetScrollInfo(nint window, int bar, ref ScrollInfo info);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern nint SendMessageTimeout(nint window, uint message, nint wParam, nint lParam, uint flags, uint timeout, out nint result);
+    [DllImport("user32.dll")] private static extern bool PostMessage(nint window, uint message, nuint wParam, nint lParam);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint x, uint y, uint data, nuint extraInfo);
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, nuint extraInfo);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(nint window, int index);

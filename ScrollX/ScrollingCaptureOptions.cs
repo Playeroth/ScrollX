@@ -34,13 +34,24 @@ namespace ScrollX
         private static readonly string SettingsFile = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScrollX", "settings.json");
 
-        public int StartDelay { get; set; } = 300;
+        public const int ImagesPerColumnLimit = 100000;
+        public const int MaxScrollAmount = NativeCapture.MaxWheelSteps;
+
+        private int scrollAmount = 2;
+
+        public int StartDelay { get; set; }
         public bool AutoScrollTop { get; set; } = false;
         public int ScrollDelay { get; set; } = 300;
         public ScrollMethod ScrollMethod { get; set; } = ScrollMethod.MouseWheel;
-        public int ScrollAmount { get; set; } = 2;
+        public int ScrollAmount
+        {
+            get => scrollAmount;
+            set => scrollAmount = Math.Clamp(value, 1, MaxScrollAmount);
+        }
         public bool AutoIgnoreBottomEdge { get; set; } = true;
         public bool ShowRegion { get; set; } = true;
+        public bool StitchRows { get; set; }
+        public int ImagesPerColumn { get; set; } = 6;
 
         internal static ScrollingCaptureOptions Load()
         {
@@ -48,9 +59,9 @@ namespace ScrollX
             {
                 ScrollingCaptureOptions options =
                     JsonSerializer.Deserialize<ScrollingCaptureOptions>(File.ReadAllText(SettingsFile)) ?? new();
-                options.StartDelay = Math.Clamp(options.StartDelay, 100, 5000);
+                options.StartDelay = Math.Clamp(options.StartDelay, 0, 5000);
                 options.ScrollDelay = Math.Clamp(options.ScrollDelay, 100, 5000);
-                options.ScrollAmount = Math.Clamp(options.ScrollAmount, 1, 6);
+                options.ImagesPerColumn = Math.Clamp(options.ImagesPerColumn, 1, ImagesPerColumnLimit);
                 if (!Enum.IsDefined(options.ScrollMethod))
                 {
                     options.ScrollMethod = ScrollMethod.MouseWheel;

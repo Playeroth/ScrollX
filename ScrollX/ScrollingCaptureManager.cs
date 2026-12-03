@@ -25,6 +25,7 @@
 
 using SkiaSharp;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,6 +40,7 @@ namespace ScrollX
         public bool IsCapturing => captureStop != null;
 
         private Bitmap? previousScreenshot;
+        private readonly List<int> stitchedImageEnds = new();
         private CancellationTokenSource? captureStop;
         private ScrollingCaptureStatus status;
         private int bestMatchCount, bestMatchIndex, bestIgnoreBottomOffset;
@@ -57,9 +59,10 @@ namespace ScrollX
                 previousScreenshot = null;
             }
 
-            if (!keepResult && Result != null)
+            if (!keepResult)
             {
-                Result.Dispose();
+                stitchedImageEnds.Clear();
+                Result?.Dispose();
                 Result = null;
             }
         }
@@ -85,11 +88,6 @@ namespace ScrollX
             {
                 using CaptureStopInput stopInput = new(selection.Window, StopCapture);
                 NativeCapture.Activate(selection.Window);
-                if (Options.ScrollMethod == ScrollMethod.MouseWheel && NativeCapture.IsForeground(selection.Window))
-                {
-                    NativeCapture.MoveCursor(selection.Cursor);
-                }
-
                 if (Options.ShowRegion)
                 {
                     regionWindow = new ScrollingCaptureRegionWindow(selection.Bounds);
@@ -101,20 +99,32 @@ namespace ScrollX
                 DiscordScrollEnd? discordEnd = Options.ScrollMethod == ScrollMethod.MouseWheel
                     ? DiscordScrollEnd.TryCreate(selection.Window)
                     : null;
-                ScrollTrace.Write($"capture begin method={Options.ScrollMethod} region={selection.Bounds.Width}x{selection.Bounds.Height} delay={Options.ScrollDelay} discordProbe={discordEnd != null}");
+                ScrollTrace.Write($"capture begin method={Options.ScrollMethod} amount={Options.ScrollAmount} region={selection.Bounds.Width}x{selection.Bounds.Height} delay={Options.ScrollDelay} discordProbe={discordEnd != null}");
                 int attempt = 0;
+                Point wheelTarget = selection.Cursor;
+                bool retryingFrame = false;
 
                 while (!token.IsCancellationRequested)
                 {
+                    int delay = Options.ScrollDelay;
                     if (!NativeCapture.Exists(selection.Window))
                     {
+                        ScrollTrace.Write($"capture window closed resultHeight={Result?.Height ?? 0}");
                         return Result == null ? ScrollingCaptureStatus.Failed : ScrollingCaptureStatus.PartiallySuccessful;
                     }
 
                     if (!CanCapture(selection))
                     {
-                        ScrollTrace.Write($"capture paused foreground={NativeCapture.IsForeground(selection.Window)}");
+                        bool foreground = NativeCapture.IsForeground(selection.Window);
+                        if (!foreground && discordEnd?.HasQuietBottom == true && Result != null)
+                        {
+                            ScrollTrace.Write($"capture finished on focus loss resultHeight={Result.Height}");
+                            break;
+                        }
+
+                        ScrollTrace.Write($"capture paused foreground={foreground}");
                         discordEnd?.Reset();
+                        retryingFrame = false;
                         await Task.Delay(Options.ScrollDelay, token);
                         continue;
                     }
@@ -127,41 +137,58 @@ namespace ScrollX
                     }
                     else
                     {
-                        Point? scrollPoint = GetScrollPoint(selection);
-                        bool nativeAtBottom = false;
-                        if (scrollPoint is { } point)
-                        {
-                            nativeAtBottom = NativeCapture.IsAtScrollBottom(NativeCapture.WindowAt(point, selection.Window)) == true;
-                        }
-                        else
-                        {
-                            ScrollTrace.Write($"pointer outside capture target before frame");
-                            discordEnd?.Reset();
-                        }
+                        Point? pointer = GetScrollPoint(selection);
+                        Point scrollPoint = pointer ?? wheelTarget;
+                        bool nativeAtBottom = NativeCapture.IsAtScrollBottom(NativeCapture.WindowAt(scrollPoint, selection.Window)) == true;
 
                         Bitmap frame = NativeCapture.Capture(selection.Bounds);
                         if (token.IsCancellationRequested || !CanCapture(selection))
                         {
                             frame.Dispose();
                             discordEnd?.Reset();
+                            retryingFrame = false;
                             continue;
                         }
 
-                        bool measureViewport = discordEnd != null || ScrollTrace.Enabled;
-                        bool quietViewport = await Task.Run(() => ProcessFrame(frame, measureViewport));
-                        if (!token.IsCancellationRequested && CanCapture(selection) &&
-                            GetScrollPoint(selection) is { } next)
+                        bool discordCapture = discordEnd != null;
+                        (bool quietViewport, bool retry) = await Task.Run(() => ProcessFrame(frame, discordCapture, !retryingFrame));
+                        retryingFrame = retry;
+                        if (retry)
                         {
-                            bool atBottom = nativeAtBottom || discordEnd?.ShouldStop(next, quietViewport && next == scrollPoint) == true;
-                            if (atBottom && next == scrollPoint && Result != null)
+                            await Task.Delay(120, token);
+                            continue;
+                        }
+
+                        if (!token.IsCancellationRequested && CanCapture(selection))
+                        {
+                            Point? currentPointer = GetScrollPoint(selection);
+                            Point next = currentPointer ?? wheelTarget;
+                            bool sameTarget = next == scrollPoint;
+                            bool atBottom = (nativeAtBottom && sameTarget) ||
+                                discordEnd?.ShouldStop(next, quietViewport && sameTarget) == true;
+                            if (atBottom && Result != null)
                             {
                                 ScrollTrace.Write($"capture stopped automatically attempt={attempt} resultHeight={Result.Height}");
                                 break;
                             }
 
-                            Scroll(selection, next);
-                            discordEnd?.WheelSent();
-                            ScrollTrace.Write($"scroll sent attempt={++attempt} observedWheelEvents={stopInput.ObservedWheelEvents} resultHeight={Result?.Height ?? 0} stopCandidate={atBottom} samePoint={next == scrollPoint}");
+                            bool directed = currentPointer == null;
+                            if (!directed || discordEnd != null && NativeCapture.SendWheelToWindow(selection.Window, next, -NativeCapture.WheelDelta * Options.ScrollAmount))
+                            {
+                                if (!directed)
+                                {
+                                    Scroll(selection, next);
+                                    wheelTarget = next;
+                                }
+
+                                discordEnd?.WheelSent();
+                                ScrollTrace.Write($"scroll sent attempt={++attempt} directed={directed} observedWheelEvents={stopInput.ObservedWheelEvents} resultHeight={Result?.Height ?? 0}");
+                            }
+
+                            if (discordEnd != null && quietViewport && sameTarget)
+                            {
+                                delay = Math.Min(delay, 150);
+                            }
                         }
                         else
                         {
@@ -170,7 +197,7 @@ namespace ScrollX
                         }
                     }
 
-                    await Task.Delay(Options.ScrollDelay, token);
+                    await Task.Delay(delay, token);
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -195,6 +222,69 @@ namespace ScrollX
             }
         }
 
+        // Layout the completed image so overlap detection always works with a continuous strip.
+        public bool TryArrangeResultInColumns()
+        {
+            if (Result is not { } strip || !Options.StitchRows ||
+                stitchedImageEnds.Count <= Options.ImagesPerColumn)
+            {
+                return true;
+            }
+
+            int imagesPerColumn = Options.ImagesPerColumn;
+            int columns = 1 + (stitchedImageEnds.Count - 1) / imagesPerColumn;
+            int viewportHeight = stitchedImageEnds[0];
+            Rectangle[] columnBounds = new Rectangle[columns];
+            int columnHeight = 0;
+            for (int column = 0; column < columns; column++)
+            {
+                int firstImage = column * imagesPerColumn;
+                int imageCount = Math.Min(imagesPerColumn, stitchedImageEnds.Count - firstImage);
+                // Give each column the full viewport of its first frame, including its overlap with the preceding column.
+                int top = stitchedImageEnds[firstImage] - viewportHeight;
+                int height = stitchedImageEnds[firstImage + imageCount - 1] - top;
+                columnBounds[column] = new Rectangle(0, top, strip.Width, height);
+                columnHeight = Math.Max(columnHeight, height);
+            }
+            long outputWidth = (long)strip.Width * columns;
+            if (outputWidth > int.MaxValue / 4 / columnHeight)
+            {
+                return false;
+            }
+
+            Bitmap grid = new();
+            try
+            {
+                if (!grid.TryAllocPixels(new SKImageInfo((int)outputWidth, columnHeight, SKColorType.Bgra8888, SKAlphaType.Premul)))
+                {
+                    return false;
+                }
+
+                using (SKCanvas canvas = new(grid))
+                {
+                    canvas.Clear(SKColors.Transparent);
+                    for (int column = 0; column < columns; column++)
+                    {
+                        Rectangle bounds = columnBounds[column];
+                        canvas.DrawBitmap(strip,
+                            SKRect.Create(0, bounds.Top, bounds.Width, bounds.Height),
+                            SKRect.Create(column * strip.Width, 0, bounds.Width, bounds.Height));
+                    }
+                }
+
+                Result = grid;
+                strip.Dispose();
+                return true;
+            }
+            finally
+            {
+                if (Result != grid)
+                {
+                    grid.Dispose();
+                }
+            }
+        }
+
         private static bool CanCapture(CapturePicker.Selection selection) =>
             NativeCapture.IsForeground(selection.Window) && NativeCapture.DesktopBounds.Contains(selection.Bounds);
 
@@ -206,7 +296,8 @@ namespace ScrollX
             }
 
             // The wheel follows the pointer, even when another app is in the foreground.
-            return NativeCapture.TryGetCursor(out Point point) && selection.Bounds.Contains(point) &&
+            Rectangle area = Rectangle.Inflate(selection.Bounds, 1, 1);
+            return NativeCapture.TryGetCursor(out Point point) && area.Contains(point) &&
                 NativeCapture.IsPointOver(selection.Window, point) ? point : null;
         }
 
@@ -215,7 +306,7 @@ namespace ScrollX
             switch (Options.ScrollMethod)
             {
                 case ScrollMethod.MouseWheel:
-                    NativeCapture.SendWheel(-120 * Options.ScrollAmount);
+                    NativeCapture.SendWheel(-NativeCapture.WheelDelta * Options.ScrollAmount);
                     break;
                 case ScrollMethod.DownArrow:
                     for (int i = 0; i < Options.ScrollAmount; i++)
@@ -230,14 +321,17 @@ namespace ScrollX
                     nint scrollWindow = NativeCapture.WindowAt(scrollPoint, selection.Window);
                     for (int i = 0; i < Options.ScrollAmount; i++)
                     {
-                        NativeCapture.SendScroll(scrollWindow, 1); // SB_LINEDOWN
+                        if (!NativeCapture.SendScroll(scrollWindow, 1)) // SB_LINEDOWN
+                        {
+                            break;
+                        }
                     }
                     break;
             }
         }
 
         // Owns the frame even when it cannot contribute rows. The next distinct frame can still be stitched.
-        private bool ProcessFrame(Bitmap frame, bool measureViewport)
+        private (bool Quiet, bool Retry) ProcessFrame(Bitmap frame, bool discordCapture, bool canRetry)
         {
             bool quietViewport = false;
             if (previousScreenshot is { } previous && previous.Info == frame.Info)
@@ -246,30 +340,46 @@ namespace ScrollX
                 {
                     ScrollTrace.Write($"frame unchanged");
                     frame.Dispose();
-                    return true;
+                    return (true, false);
                 }
 
-                quietViewport = measureViewport && ViewportDifference.Compare(previous, frame).IsQuiet;
+                quietViewport = (discordCapture || ScrollTrace.Enabled) &&
+                    ViewportDifference.Compare(previous, frame).IsQuiet;
+                if (discordCapture && quietViewport && Result != null)
+                {
+                    frame.Dispose();
+                    return (true, false);
+                }
+            }
+
+            Bitmap? newResult = CombineImages(Result, frame, !discordCapture, canRetry, out bool retry);
+            if (retry)
+            {
+                frame.Dispose();
+                return (false, true);
             }
 
             previousScreenshot?.Dispose();
             previousScreenshot = frame;
-
-            Bitmap? newResult = CombineImages(Result, frame);
             if (newResult != null)
             {
                 Result?.Dispose();
                 Result = newResult;
+                if (Options.StitchRows)
+                {
+                    stitchedImageEnds.Add(newResult.Height);
+                }
             }
 
-            return quietViewport;
+            return (quietViewport, false);
         }
 
         private static unsafe int CompareRows(IntPtr first, IntPtr second, int count)
             => new ReadOnlySpan<byte>(first.ToPointer(), count).SequenceEqual(new ReadOnlySpan<byte>(second.ToPointer(), count)) ? 0 : 1;
 
-        private Bitmap? CombineImages(Bitmap? result, Bitmap currentImage)
+        private Bitmap? CombineImages(Bitmap? result, Bitmap currentImage, bool allowGuessedOverlap, bool canRetry, out bool retry)
         {
+            retry = false;
             if (result == null)
             {
                 Bitmap? first = currentImage.Copy();
@@ -281,6 +391,7 @@ namespace ScrollX
             if (currentImage.Width != result.Width || currentImage.Height > result.Height ||
                 currentImage.RowBytes != result.RowBytes)
             {
+                ScrollTrace.Write($"frame incompatible frame={currentImage.Width}x{currentImage.Height} result={result.Width}x{result.Height}");
                 status = ScrollingCaptureStatus.PartiallySuccessful;
 
                 return null;
@@ -348,9 +459,24 @@ namespace ScrollX
                 }
             }
 
+            if (matchCount == 0 && !allowGuessedOverlap &&
+                ScrollingOverlap.FindMovingBandOffset(result, currentImage, ignoreBottomOffset) is > 0 and var offset)
+            {
+                matchCount = 1;
+                matchIndex = currentImage.Height - ignoreBottomOffset - offset - 1;
+                ScrollTrace.Write($"matched moving band offset={offset}");
+            }
+
+            if (matchCount == 0 && canRetry)
+            {
+                ScrollTrace.Write($"frame overlap missing; retrying before scroll");
+                retry = true;
+                return null;
+            }
+
             bool bestGuess = false;
 
-            if (matchCount == 0 && bestMatchCount > 0)
+            if (allowGuessedOverlap && matchCount == 0 && bestMatchCount > 0)
             {
                 matchCount = bestMatchCount;
                 matchIndex = bestMatchIndex;
@@ -362,7 +488,7 @@ namespace ScrollX
             {
                 int matchHeight = currentImage.Height - matchIndex - 1;
 
-                if (matchHeight > 0)
+                if (matchHeight > ignoreBottomOffset)
                 {
                     if (matchCount > bestMatchCount)
                     {
@@ -375,6 +501,7 @@ namespace ScrollX
 
                     if (newResult.GetPixels() == 0)
                     {
+                        ScrollTrace.Write($"stitch allocation failed width={newResult.Width} resultHeight={result.Height}");
                         newResult.Dispose();
                         status = ScrollingCaptureStatus.PartiallySuccessful;
                         return null;
@@ -391,6 +518,7 @@ namespace ScrollX
 
                     if (bestGuess)
                     {
+                        ScrollTrace.Write($"used guessed overlap after retry resultHeight={newResult.Height}");
                         status = ScrollingCaptureStatus.PartiallySuccessful;
                     }
                     else if (status != ScrollingCaptureStatus.PartiallySuccessful)
@@ -404,6 +532,7 @@ namespace ScrollX
 
             if (matchCount == 0)
             {
+                ScrollTrace.Write($"frame overlap missing after retry resultHeight={result.Height}");
                 status = ScrollingCaptureStatus.PartiallySuccessful;
             }
 

@@ -13,7 +13,9 @@ internal sealed class DiscordScrollStability
     private bool _hasMoved;
     private int _quietFrames;
 
-    internal void ObserveViewport(bool quiet) => _quietFrames = quiet ? Math.Min(3, _quietFrames + 1) : 0;
+    internal bool HasQuietBottom => _position >= 100 - PositionTolerance && _quietFrames >= 2;
+
+    internal void ObserveViewport(bool quiet) => _quietFrames = quiet ? Math.Min(2, _quietFrames + 1) : 0;
 
     internal bool Observe(double position, int wheelAttempts, long timestamp)
     {
@@ -40,7 +42,7 @@ internal sealed class DiscordScrollStability
 
         // The live trace showed additional content after Discord first reported 100%.
         // Finish sooner only after the position and viewport have both settled.
-        if (_hasMoved && _quietFrames >= 3 && attempts >= 3 && elapsed >= TimeSpan.FromMilliseconds(750))
+        if (HasQuietBottom && attempts >= 1 && elapsed >= TimeSpan.FromMilliseconds(450))
         {
             return true;
         }
