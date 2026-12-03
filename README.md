@@ -14,7 +14,7 @@ Removes every other tool, but keeps Scrolling Capture with extended features for
 - CTRL + MWheel: lets you now zoom in or out to view the capture because that isnt on main sharex.
 
 ## Disclaimer
-Yes unfortunately for some i used LLM to do this Fork. So i won't tell i worked on it, though i directed it and is my responsability. Despite that, it was able to fullful my wish of using that tool solely on scrolling and provide more usefull cases to use, plus less annoying auto-cancel that was happening. No assets or media generated, the limit is always code for tools. Logo and name done by myself.
+Yes unfortunately for some i used LLM to do this Fork. So i won't tell 'i worked on it', though i directed it and its my responsability. Despite that, it was able to fullful my wish of using that tool solely on scrolling and provide more usefull cases to use, plus less annoying auto-cancel that was happening. No assets or media generated, the limit is always code for tools. Logo and name done by myself.
 ## Capture a page
 
 1. Open the app you want to capture, launch ScrollX, then click **Capture**.
