@@ -18,6 +18,7 @@ internal static class Strings
     public static string ScrollingCaptureWindow_Capture_failed => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_failed))!;
     public static string ScrollingCaptureWindow_Capture_partially_successful => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_partially_successful))!;
     public static string ScrollingCaptureWindow_Capture_successful => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_successful))!;
+    public static string ScrollingCaptureWindow_Build => Resources.GetString(nameof(ScrollingCaptureWindow_Build))!;
     public static string ScrollingCaptureWindow_Capturing => Resources.GetString(nameof(ScrollingCaptureWindow_Capturing))!;
     public static string ScrollingCaptureWindow_Copied => Resources.GetString(nameof(ScrollingCaptureWindow_Copied))!;
     public static string ScrollingCaptureWindow_Copy => Resources.GetString(nameof(ScrollingCaptureWindow_Copy))!;
@@ -27,7 +28,7 @@ internal static class Strings
     public static string ScrollingCaptureWindow_Forum_output_hint => Resources.GetString(nameof(ScrollingCaptureWindow_Forum_output_hint))!;
     public static string ScrollingCaptureWindow_Forum_region_hint => Resources.GetString(nameof(ScrollingCaptureWindow_Forum_region_hint))!;
     public static string ScrollingCaptureWindow_Help => Resources.GetString(nameof(ScrollingCaptureWindow_Help))!;
-    public static string ScrollingCaptureWindow_Images_per_column => Resources.GetString(nameof(ScrollingCaptureWindow_Images_per_column))!;
+    public static string ScrollingCaptureWindow_Captures_per_column => Resources.GetString(nameof(ScrollingCaptureWindow_Captures_per_column))!;
     public static string ScrollingCaptureWindow_Milliseconds => Resources.GetString(nameof(ScrollingCaptureWindow_Milliseconds))!;
     public static string ScrollingCaptureWindow_OK => Resources.GetString(nameof(ScrollingCaptureWindow_OK))!;
     public static string ScrollingCaptureWindow_Options => Resources.GetString(nameof(ScrollingCaptureWindow_Options))!;
@@ -43,7 +44,7 @@ internal static class Strings
     public static string ScrollingCaptureWindow_Selection_cancelled => Resources.GetString(nameof(ScrollingCaptureWindow_Selection_cancelled))!;
     public static string ScrollingCaptureWindow_Show_capture_region => Resources.GetString(nameof(ScrollingCaptureWindow_Show_capture_region))!;
     public static string ScrollingCaptureWindow_Start_delay => Resources.GetString(nameof(ScrollingCaptureWindow_Start_delay))!;
-    public static string ScrollingCaptureWindow_Stitch_rows => Resources.GetString(nameof(ScrollingCaptureWindow_Stitch_rows))!;
+    public static string ScrollingCaptureWindow_Stitch_columns => Resources.GetString(nameof(ScrollingCaptureWindow_Stitch_columns))!;
     public static string ScrollingCaptureWindow_Stitch_rows_failed => Resources.GetString(nameof(ScrollingCaptureWindow_Stitch_rows_failed))!;
     public static string ScrollingCaptureWindow_Stop_hint => Resources.GetString(nameof(ScrollingCaptureWindow_Stop_hint))!;
     public static string ScrollingCaptureWindow_Stopping_capture => Resources.GetString(nameof(ScrollingCaptureWindow_Stopping_capture))!;
