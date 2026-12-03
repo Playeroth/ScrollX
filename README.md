@@ -32,13 +32,15 @@ Install the .NET 10 SDK on Windows, then run these commands from the repository 
 
 ```powershell
 dotnet build ScrollX.sln
-dotnet run --project ScrollX/ScrollX.csproj
+dotnet run --project src/ScrollX.csproj
 ```
 
-To publish an x64 build that includes the .NET runtime, run the following command. Use `win-arm64` for an ARM64 build.
+To publish a self-contained x64 Release build as a single executable, run:
 
 ```powershell
-dotnet publish ScrollX/ScrollX.csproj -c Release -r win-x64 --self-contained -o artifacts/ScrollX
+./publish.ps1
 ```
+
+The executable is written to `artifacts/Release/ScrollX.exe`. To publish a Debug build for testing, run `./publish.ps1 Debug`; its files are written to `artifacts/Debug`.
 
 ScrollX is based on ShareX. See [LICENSE.txt](LICENSE.txt) and [third-party licenses](Licenses).
