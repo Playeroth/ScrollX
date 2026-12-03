@@ -21,7 +21,11 @@ internal static class Strings
     public static string ScrollingCaptureWindow_Capturing => Resources.GetString(nameof(ScrollingCaptureWindow_Capturing))!;
     public static string ScrollingCaptureWindow_Copied => Resources.GetString(nameof(ScrollingCaptureWindow_Copied))!;
     public static string ScrollingCaptureWindow_Copy => Resources.GetString(nameof(ScrollingCaptureWindow_Copy))!;
+    public static string ScrollingCaptureWindow_Discord_forum_capture => Resources.GetString(nameof(ScrollingCaptureWindow_Discord_forum_capture))!;
     public static string ScrollingCaptureWindow_Encoding_failed => Resources.GetString(nameof(ScrollingCaptureWindow_Encoding_failed))!;
+    public static string ScrollingCaptureWindow_Forum_grid_not_found => Resources.GetString(nameof(ScrollingCaptureWindow_Forum_grid_not_found))!;
+    public static string ScrollingCaptureWindow_Forum_output_hint => Resources.GetString(nameof(ScrollingCaptureWindow_Forum_output_hint))!;
+    public static string ScrollingCaptureWindow_Forum_region_hint => Resources.GetString(nameof(ScrollingCaptureWindow_Forum_region_hint))!;
     public static string ScrollingCaptureWindow_Help => Resources.GetString(nameof(ScrollingCaptureWindow_Help))!;
     public static string ScrollingCaptureWindow_Images_per_column => Resources.GetString(nameof(ScrollingCaptureWindow_Images_per_column))!;
     public static string ScrollingCaptureWindow_Milliseconds => Resources.GetString(nameof(ScrollingCaptureWindow_Milliseconds))!;

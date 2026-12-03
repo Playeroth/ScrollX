@@ -20,11 +20,13 @@ internal sealed class CapturePicker : Window
     private readonly List<(nint Handle, Rectangle Bounds)> _windows = NativeCapture.GetWindows();
     private readonly SelectionSurface _surface = new();
     private readonly CapturePickerHud _hud;
+    private readonly Selection? _within;
     private Point? _start;
     private Selection? _selection;
 
-    private CapturePicker()
+    private CapturePicker(Selection? within, string? hint)
     {
+        _within = within;
         Title = Localization.Strings.ScrollingCaptureWindow_Title;
         WindowDecorations = WindowDecorations.None;
         ShowInTaskbar = false;
@@ -36,7 +38,7 @@ internal sealed class CapturePicker : Window
         Position = new PixelPoint(_desktop.X, _desktop.Y);
         Width = _desktop.Width;
         Height = _desktop.Height;
-        _hud = new CapturePickerHud(_desktop, NativeCapture.Capture(_desktop));
+        _hud = new CapturePickerHud(_desktop, NativeCapture.Capture(_desktop), hint);
         Content = new Grid { Children = { _surface, _hud } };
 
         Opened += (_, _) =>
@@ -44,6 +46,11 @@ internal sealed class CapturePicker : Window
             if (TryGetPlatformHandle() is { } handle)
             {
                 NativeCapture.PositionWindow(handle.Handle, _desktop);
+            }
+
+            if (_within is { } limit)
+            {
+                _surface.Limit = ClientBounds(limit.Bounds);
             }
 
             if (NativeCapture.TryGetCursor(out Point cursor))
@@ -55,9 +62,10 @@ internal sealed class CapturePicker : Window
         Closed += (_, _) => _completion.TrySetResult(_selection);
     }
 
-    internal static async Task<Selection?> SelectAsync(CancellationToken cancellationToken)
+    internal static async Task<Selection?> SelectAsync(CancellationToken cancellationToken,
+        Selection? within = null, string? hint = null)
     {
-        CapturePicker picker = new();
+        CapturePicker picker = new(within, hint);
         using CapturePickerHud hud = picker._hud;
         picker.Show();
         using CancellationTokenRegistration registration = cancellationToken.Register(picker.Close);
@@ -86,7 +94,13 @@ internal sealed class CapturePicker : Window
         }
         else if (pointer.Properties.IsLeftButtonPressed)
         {
-            _start = ScreenPoint(pointer.Position);
+            Point start = ScreenPoint(pointer.Position);
+            if (_within is { } limit && !limit.Bounds.Contains(start))
+            {
+                return;
+            }
+
+            _start = start;
             e.Pointer.Capture(_surface);
         }
     }
@@ -107,15 +121,12 @@ internal sealed class CapturePicker : Window
     {
         Rectangle bounds = DragBounds(point);
         bool dragging = !bounds.IsEmpty;
-        if (!dragging)
+        if (!dragging && _within == null)
         {
             bounds = FindWindow(point).Bounds;
         }
 
-        _surface.Highlight = bounds.IsEmpty
-            ? default
-            : new Rect(this.PointToClient(new PixelPoint(bounds.Left, bounds.Top)),
-                this.PointToClient(new PixelPoint(bounds.Right, bounds.Bottom)));
+        _surface.Highlight = bounds.IsEmpty ? default : ClientBounds(bounds);
         _surface.ShowCenterCrosshair = dragging;
         _surface.InvalidateVisual();
         _hud.Update(this, point, bounds);
@@ -130,8 +141,14 @@ internal sealed class CapturePicker : Window
         }
 
         Point point = ScreenPoint(e.GetPosition(_surface));
-        (nint handle, Rectangle windowBounds) = FindWindow(start);
+        (nint handle, Rectangle windowBounds) = _within is { } limit ? (limit.Window, limit.Bounds) : FindWindow(start);
         Rectangle bounds = DragBounds(point);
+        if (_within != null && bounds.IsEmpty)
+        {
+            _start = null;
+            e.Pointer.Capture(null);
+            return;
+        }
 
         if (handle != 0)
         {
@@ -157,6 +174,10 @@ internal sealed class CapturePicker : Window
         return new Point(screen.X, screen.Y);
     }
 
+    private Rect ClientBounds(Rectangle bounds) =>
+        new(this.PointToClient(new PixelPoint(bounds.Left, bounds.Top)),
+            this.PointToClient(new PixelPoint(bounds.Right, bounds.Bottom)));
+
     private (nint Handle, Rectangle Bounds) FindWindow(Point point) =>
         _windows.Find(window => window.Bounds.Contains(point));
 
@@ -167,8 +188,9 @@ internal sealed class CapturePicker : Window
             return Rectangle.Empty;
         }
 
-        return Rectangle.FromLTRB(Math.Min(start.X, point.X), Math.Min(start.Y, point.Y),
+        Rectangle bounds = Rectangle.FromLTRB(Math.Min(start.X, point.X), Math.Min(start.Y, point.Y),
             Math.Max(start.X, point.X), Math.Max(start.Y, point.Y));
+        return _within is { } limit ? Rectangle.Intersect(bounds, limit.Bounds) : bounds;
     }
 
     private sealed class SelectionSurface : Control
@@ -180,6 +202,7 @@ internal sealed class CapturePicker : Window
         private static readonly DashStyle Dashes = new([5, 5], 0);
 
         internal Rect Highlight { get; set; }
+        internal Rect Limit { get; set; }
         internal bool ShowCenterCrosshair { get; set; }
 
         public override void Render(DrawingContext context)
@@ -189,6 +212,7 @@ internal sealed class CapturePicker : Window
             if (bounds.Width <= 0 || bounds.Height <= 0)
             {
                 context.FillRectangle(Scrim, area);
+                DrawLimit(context);
                 return;
             }
 
@@ -197,6 +221,7 @@ internal sealed class CapturePicker : Window
             context.FillRectangle(Scrim, new Rect(0, bounds.Top, bounds.Left, bounds.Height));
             context.FillRectangle(Scrim, new Rect(bounds.Right, bounds.Top, area.Width - bounds.Right, bounds.Height));
             context.FillRectangle(Selected, bounds);
+            DrawLimit(context);
 
             // ShareX's marching-ants treatment: one accent pixel under a dark 5/5 dash.
             double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
@@ -216,6 +241,14 @@ internal sealed class CapturePicker : Window
                 double y = Math.Floor(bounds.Center.Y * scale) / scale;
                 DrawCenterCross(context, Brushes.Black, x - pixel, y - pixel, pixel);
                 DrawCenterCross(context, Accent, x, y, pixel);
+            }
+        }
+
+        private void DrawLimit(DrawingContext context)
+        {
+            if (Limit.Width > 0 && Limit.Height > 0)
+            {
+                context.DrawRectangle(null, new Pen(Accent, 1), Limit);
             }
         }
 

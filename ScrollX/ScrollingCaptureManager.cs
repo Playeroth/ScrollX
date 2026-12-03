@@ -67,7 +67,7 @@ namespace ScrollX
             }
         }
 
-        public async Task<ScrollingCaptureStatus> StartCapture(CapturePicker.Selection selection)
+        public async Task<ScrollingCaptureStatus> StartCapture(CapturePicker.Selection selection, Rectangle? forumBounds = null)
         {
             if (IsCapturing)
             {
@@ -90,11 +90,18 @@ namespace ScrollX
                 NativeCapture.Activate(selection.Window);
                 if (Options.ShowRegion)
                 {
-                    regionWindow = new ScrollingCaptureRegionWindow(selection.Bounds);
+                    regionWindow = new ScrollingCaptureRegionWindow(forumBounds ?? selection.Bounds);
                     regionWindow.Show();
                 }
 
                 await Task.Delay(Options.StartDelay, token);
+                if (Options.DiscordForumCapture)
+                {
+                    return forumBounds is { } forum && selection.Bounds.Contains(forum)
+                        ? await CaptureDiscordForumAsync(selection, forum, token)
+                        : ScrollingCaptureStatus.ForumGridNotFound;
+                }
+
                 bool scrollToTop = Options.AutoScrollTop;
                 DiscordScrollEnd? discordEnd = Options.ScrollMethod == ScrollMethod.MouseWheel
                     ? DiscordScrollEnd.TryCreate(selection.Window)
@@ -132,8 +139,7 @@ namespace ScrollX
                     if (scrollToTop)
                     {
                         scrollToTop = false;
-                        NativeCapture.PressKey(0x24); // Home
-                        NativeCapture.SendScroll(NativeCapture.WindowAt(selection.Cursor, selection.Window), 6); // SB_TOP
+                        ScrollToTop(selection);
                     }
                     else
                     {
@@ -222,6 +228,137 @@ namespace ScrollX
             }
         }
 
+        private async Task<ScrollingCaptureStatus> CaptureDiscordForumAsync(CapturePicker.Selection selection,
+            Rectangle forumBounds, CancellationToken token)
+        {
+            DiscordScrollEnd? scrollEnd = DiscordScrollEnd.TryCreate(selection.Window);
+            if (scrollEnd == null)
+            {
+                return ScrollingCaptureStatus.ForumGridNotFound;
+            }
+
+            using DiscordForumCapture forum = new();
+            int quietSteps = 0, missingGridFrames = 0, stepsWithoutRows = 0;
+            int lastSteps = 0;
+            double pixelsPerStep = 0;
+            bool atCapacity = false;
+            bool scrollToTop = Options.AutoScrollTop;
+            bool targetLost = false;
+            Bitmap? context = null;
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    if (!NativeCapture.Exists(selection.Window))
+                    {
+                        targetLost = true;
+                        break;
+                    }
+
+                    if (!CanCapture(selection))
+                    {
+                        scrollEnd.Reset();
+                        quietSteps = 0;
+                        lastSteps = 0;
+                        pixelsPerStep = 0;
+                        await Task.Delay(Options.ScrollDelay, token);
+                        continue;
+                    }
+
+                    if (scrollToTop)
+                    {
+                        scrollToTop = false;
+                        ScrollToTop(selection with { Cursor = new Point(forumBounds.Left + forumBounds.Width / 2,
+                            forumBounds.Top + forumBounds.Height / 2) });
+                        await Task.Delay(Options.ScrollDelay, token);
+                        continue;
+                    }
+
+                    context ??= NativeCapture.Capture(selection.Bounds);
+                    using Bitmap frame = NativeCapture.Capture(forumBounds);
+                    DiscordForumCapture.Observation observation = await Task.Run(() => forum.Observe(frame));
+                    if (!forum.HasGrid)
+                    {
+                        if (++missingGridFrames >= 3)
+                        {
+                            break;
+                        }
+
+                        await Task.Delay(Options.ScrollDelay, token);
+                        continue;
+                    }
+
+                    if (observation.AtCapacity)
+                    {
+                        atCapacity = true;
+                        break;
+                    }
+
+                    if (token.IsCancellationRequested || !CanCapture(selection))
+                    {
+                        continue;
+                    }
+
+                    Point point = new(forumBounds.Left + forum.GridCenterX, forumBounds.Top + forumBounds.Height / 2);
+                    quietSteps = lastSteps > 0 && observation.Quiet ? quietSteps + 1 : 0;
+                    stepsWithoutRows = lastSteps > 0 && !forum.HasRows ? stepsWithoutRows + 1 : 0;
+                    if (quietSteps >= 3 || stepsWithoutRows >= 12 || scrollEnd.ShouldStop(point, observation.Quiet))
+                    {
+                        break;
+                    }
+
+                    if (lastSteps > 0 && observation.Advance > 0)
+                    {
+                        pixelsPerStep = (double)observation.Advance / lastSteps;
+                    }
+
+                    int steps = DiscordForumCapture.PlanScrollSteps(observation, pixelsPerStep);
+                    lastSteps = 0;
+                    if (NativeCapture.SendWheelToWindow(selection.Window, point, -steps * NativeCapture.WheelDelta))
+                    {
+                        lastSteps = steps;
+                        scrollEnd.WheelSent();
+                        ScrollTrace.Write($"forum scroll steps={steps} pixelsPerStep={pixelsPerStep:F1}");
+                    }
+                    else if (CanCapture(selection))
+                    {
+                        targetLost = true;
+                        break;
+                    }
+
+                    await Task.Delay(Options.ScrollDelay, token);
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+            }
+            catch
+            {
+                context?.Dispose();
+                throw;
+            }
+
+            using (context)
+            {
+                Rectangle relativeForum = new(forumBounds.Left - selection.Bounds.Left, forumBounds.Top - selection.Bounds.Top,
+                    forumBounds.Width, forumBounds.Height);
+                Result = await Task.Run(() => forum.Compose(context, relativeForum, Options.ImagesPerColumn));
+            }
+            if (Result == null)
+            {
+                return forum.HasRows ? ScrollingCaptureStatus.Failed :
+                    token.IsCancellationRequested ? ScrollingCaptureStatus.Cancelled : ScrollingCaptureStatus.ForumGridNotFound;
+            }
+
+            return atCapacity || targetLost ? ScrollingCaptureStatus.PartiallySuccessful : ScrollingCaptureStatus.Successful;
+        }
+
+        private static void ScrollToTop(CapturePicker.Selection selection)
+        {
+            NativeCapture.PressKey(0x24); // Home
+            NativeCapture.SendScroll(NativeCapture.WindowAt(selection.Cursor, selection.Window), 6); // SB_TOP
+        }
+
         // Layout the completed image so overlap detection always works with a continuous strip.
         public bool TryArrangeResultInColumns()
         {
@@ -232,20 +369,12 @@ namespace ScrollX
             }
 
             int imagesPerColumn = Options.ImagesPerColumn;
-            int columns = 1 + (stitchedImageEnds.Count - 1) / imagesPerColumn;
-            int viewportHeight = stitchedImageEnds[0];
-            Rectangle[] columnBounds = new Rectangle[columns];
-            int columnHeight = 0;
-            for (int column = 0; column < columns; column++)
-            {
-                int firstImage = column * imagesPerColumn;
-                int imageCount = Math.Min(imagesPerColumn, stitchedImageEnds.Count - firstImage);
-                // Give each column the full viewport of its first frame, including its overlap with the preceding column.
-                int top = stitchedImageEnds[firstImage] - viewportHeight;
-                int height = stitchedImageEnds[firstImage + imageCount - 1] - top;
-                columnBounds[column] = new Rectangle(0, top, strip.Width, height);
-                columnHeight = Math.Max(columnHeight, height);
-            }
+            int fullColumns = stitchedImageEnds.Count / imagesPerColumn;
+            int rowsInFullColumns = stitchedImageEnds[fullColumns * imagesPerColumn - 1];
+            int remainingRows = strip.Height - rowsInFullColumns;
+            int columns = fullColumns + (remainingRows > 0 ? 1 : 0);
+            int columnHeight = Math.Max(1 + (rowsInFullColumns - 1) / fullColumns, remainingRows);
+
             long outputWidth = (long)strip.Width * columns;
             if (outputWidth > int.MaxValue / 4 / columnHeight)
             {
@@ -263,12 +392,19 @@ namespace ScrollX
                 using (SKCanvas canvas = new(grid))
                 {
                     canvas.Clear(SKColors.Transparent);
+                    int top = 0;
                     for (int column = 0; column < columns; column++)
                     {
-                        Rectangle bounds = columnBounds[column];
+                        // Divide the strip into consecutive ranges so every row is used exactly once.
+                        int bottom = column < fullColumns
+                            ? (int)((long)(column + 1) * rowsInFullColumns / fullColumns)
+                            : strip.Height;
+                        int height = bottom - top;
                         canvas.DrawBitmap(strip,
-                            SKRect.Create(0, bounds.Top, bounds.Width, bounds.Height),
-                            SKRect.Create(column * strip.Width, 0, bounds.Width, bounds.Height));
+                            SKRect.Create(0, top, strip.Width, height),
+                            SKRect.Create(column * strip.Width, 0, strip.Width, height));
+                        ScrollTrace.Write($"grid column={column + 1} sourceTop={top} sourceHeight={height}");
+                        top = bottom;
                     }
                 }
 

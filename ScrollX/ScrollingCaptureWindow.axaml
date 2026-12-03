@@ -493,13 +493,18 @@
                             <CheckBox x:Name="AutoScrollTopInput" Content="{x:Static localization:Strings.ScrollingCaptureWindow_Automatically_scroll_to_top}"/>
                             <CheckBox x:Name="AutoIgnoreBottomEdgeInput" Content="{x:Static localization:Strings.ScrollingCaptureWindow_Auto_ignore_bottom_edge}"/>
                             <CheckBox x:Name="ShowRegionInput" Content="{x:Static localization:Strings.ScrollingCaptureWindow_Show_capture_region}"/>
+                            <CheckBox x:Name="DiscordForumCaptureInput"
+                                      Content="{x:Static localization:Strings.ScrollingCaptureWindow_Discord_forum_capture}"
+                                      IsCheckedChanged="OnColumnSettingsVisibilityChanged"/>
                         </StackPanel>
 
                         <StackPanel Grid.Row="3" Spacing="8">
                             <CheckBox x:Name="StitchRowsInput"
-                                      Content="{x:Static localization:Strings.ScrollingCaptureWindow_Stitch_rows}"/>
-                            <Grid ColumnDefinitions="170,*" ColumnSpacing="8"
-                                  IsVisible="{Binding #StitchRowsInput.IsChecked}">
+                                      Content="{x:Static localization:Strings.ScrollingCaptureWindow_Stitch_rows}"
+                                      IsCheckedChanged="OnColumnSettingsVisibilityChanged"/>
+                            <Grid x:Name="ImagesPerColumnPanel"
+                                  ColumnDefinitions="170,*" ColumnSpacing="8"
+                                  IsVisible="False">
                                 <TextBlock Classes="option-label" TextWrapping="Wrap"
                                            Text="{x:Static localization:Strings.ScrollingCaptureWindow_Images_per_column}"/>
                                 <NumericUpDown x:Name="ImagesPerColumnInput"
