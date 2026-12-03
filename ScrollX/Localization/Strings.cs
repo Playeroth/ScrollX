@@ -23,6 +23,7 @@ internal static class Strings
     public static string ScrollingCaptureWindow_Copy => Resources.GetString(nameof(ScrollingCaptureWindow_Copy))!;
     public static string ScrollingCaptureWindow_Encoding_failed => Resources.GetString(nameof(ScrollingCaptureWindow_Encoding_failed))!;
     public static string ScrollingCaptureWindow_Help => Resources.GetString(nameof(ScrollingCaptureWindow_Help))!;
+    public static string ScrollingCaptureWindow_Images_per_column => Resources.GetString(nameof(ScrollingCaptureWindow_Images_per_column))!;
     public static string ScrollingCaptureWindow_Milliseconds => Resources.GetString(nameof(ScrollingCaptureWindow_Milliseconds))!;
     public static string ScrollingCaptureWindow_OK => Resources.GetString(nameof(ScrollingCaptureWindow_OK))!;
     public static string ScrollingCaptureWindow_Options => Resources.GetString(nameof(ScrollingCaptureWindow_Options))!;
@@ -38,6 +39,8 @@ internal static class Strings
     public static string ScrollingCaptureWindow_Selection_cancelled => Resources.GetString(nameof(ScrollingCaptureWindow_Selection_cancelled))!;
     public static string ScrollingCaptureWindow_Show_capture_region => Resources.GetString(nameof(ScrollingCaptureWindow_Show_capture_region))!;
     public static string ScrollingCaptureWindow_Start_delay => Resources.GetString(nameof(ScrollingCaptureWindow_Start_delay))!;
+    public static string ScrollingCaptureWindow_Stitch_rows => Resources.GetString(nameof(ScrollingCaptureWindow_Stitch_rows))!;
+    public static string ScrollingCaptureWindow_Stitch_rows_failed => Resources.GetString(nameof(ScrollingCaptureWindow_Stitch_rows_failed))!;
     public static string ScrollingCaptureWindow_Stop_hint => Resources.GetString(nameof(ScrollingCaptureWindow_Stop_hint))!;
     public static string ScrollingCaptureWindow_Stopping_capture => Resources.GetString(nameof(ScrollingCaptureWindow_Stopping_capture))!;
     public static string ScrollingCaptureWindow_Times => Resources.GetString(nameof(ScrollingCaptureWindow_Times))!;

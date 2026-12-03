@@ -375,7 +375,7 @@
                                   HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Auto">
                         <Image x:Name="PreviewImage"
-                               Stretch="None"
+                               Stretch="Fill"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                PointerPressed="OnPreviewPointerPressed"
@@ -431,7 +431,7 @@
                     VerticalAlignment="Center">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                               VerticalScrollBarVisibility="Auto">
-                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="14">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                             <local:CaptureIcon Glyph="{x:Static local:CaptureIcon.Options}"
                                                     FontSize="20"
@@ -449,7 +449,7 @@
                             <TextBlock Classes="option-label" Text="{x:Static localization:Strings.ScrollingCaptureWindow_Start_delay}"/>
                             <NumericUpDown x:Name="StartDelayInput"
                                            Grid.Column="1"
-                                           Minimum="100"
+                                   Minimum="0"
                                            Maximum="5000"
                                            Increment="100"
                                            FormatString="0"/>
@@ -480,7 +480,6 @@
                                            Grid.Row="3"
                                            Grid.Column="1"
                                            Minimum="1"
-                                           Maximum="6"
                                            Increment="1"
                                            FormatString="0"/>
                             <TextBlock x:Name="ScrollAmountHint"
@@ -496,7 +495,23 @@
                             <CheckBox x:Name="ShowRegionInput" Content="{x:Static localization:Strings.ScrollingCaptureWindow_Show_capture_region}"/>
                         </StackPanel>
 
-                        <StackPanel Grid.Row="3"
+                        <StackPanel Grid.Row="3" Spacing="8">
+                            <CheckBox x:Name="StitchRowsInput"
+                                      Content="{x:Static localization:Strings.ScrollingCaptureWindow_Stitch_rows}"/>
+                            <Grid ColumnDefinitions="170,*" ColumnSpacing="8"
+                                  IsVisible="{Binding #StitchRowsInput.IsChecked}">
+                                <TextBlock Classes="option-label" TextWrapping="Wrap"
+                                           Text="{x:Static localization:Strings.ScrollingCaptureWindow_Images_per_column}"/>
+                                <NumericUpDown x:Name="ImagesPerColumnInput"
+                                               Grid.Column="1"
+                                               Minimum="1"
+                                               Increment="1"
+                                               FormatString="0"
+                                               AutomationProperties.Name="{x:Static localization:Strings.ScrollingCaptureWindow_Images_per_column}"/>
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="4"
                                     Orientation="Horizontal"
                                     Spacing="8"
                                     HorizontalAlignment="Right">

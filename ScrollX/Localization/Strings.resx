@@ -166,4 +166,13 @@
   <data name="ScrollingCaptureWindow_Title" xml:space="preserve">
     <value>ScrollX - Scrolling capture</value>
   </data>
+  <data name="ScrollingCaptureWindow_Images_per_column" xml:space="preserve">
+    <value>Images per column</value>
+  </data>
+  <data name="ScrollingCaptureWindow_Stitch_rows" xml:space="preserve">
+    <value>Stitch rows</value>
+  </data>
+  <data name="ScrollingCaptureWindow_Stitch_rows_failed" xml:space="preserve">
+    <value>The grid is too large. The vertical capture is available to save or copy.</value>
+  </data>
 </root>

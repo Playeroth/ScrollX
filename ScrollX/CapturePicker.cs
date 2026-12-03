@@ -135,7 +135,7 @@ internal sealed class CapturePicker : Window
 
         if (handle != 0)
         {
-            // Scroll at the selection's center so a drag ending outside its window cannot redirect the wheel.
+            // Use the center of a drag for window-message targeting. Mouse-wheel capture follows the real pointer.
             bool isDrag = !bounds.IsEmpty;
             bounds = isDrag ? Rectangle.Intersect(bounds, windowBounds) : windowBounds;
             if (bounds.Width > 0 && bounds.Height > 0)

@@ -17,6 +17,8 @@ internal sealed class DiscordScrollEnd(nint window)
     private int _generation;
     private long _lastProbe;
 
+    internal bool HasQuietBottom => _stability.HasQuietBottom;
+
     internal static DiscordScrollEnd? TryCreate(nint window)
     {
         try

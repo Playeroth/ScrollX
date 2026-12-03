@@ -28,6 +28,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
@@ -54,10 +55,14 @@ public partial class ScrollingCaptureWindow : Window
     private bool _isPanning;
     private Point _panStart;
     private Vector _panStartOffset;
+    private double _previewZoom = 1;
 
     public ScrollingCaptureWindow()
     {
         InitializeComponent();
+        ScrollAmountInput.Maximum = ScrollingCaptureOptions.MaxScrollAmount;
+        ImagesPerColumnInput.Maximum = ScrollingCaptureOptions.ImagesPerColumnLimit;
+        PreviewScrollViewer.AddHandler(PointerWheelChangedEvent, OnPreviewPointerWheelChanged, RoutingStrategies.Tunnel);
         ScrollMethodInput.ItemsSource = new[]
         {
             Localization.Strings.ScrollMethod_MouseWheel,
@@ -92,11 +97,12 @@ public partial class ScrollingCaptureWindow : Window
         _captureOperation = true;
         OptionsOverlay.IsVisible = false;
         SetCaptureControlsEnabled(false);
-        WindowState = Avalonia.Controls.WindowState.Minimized;
+        Hide();
 
         try
         {
-            await Task.Delay(250, _selectionCancellation.Token);
+            // Let the compositor remove the window before the picker takes its desktop snapshot.
+            await Task.Delay(32, _selectionCancellation.Token);
 
             if (await CapturePicker.SelectAsync(_selectionCancellation.Token) is { } selection)
             {
@@ -141,6 +147,13 @@ public partial class ScrollingCaptureWindow : Window
         try
         {
             SetStatus(await _capture.StartCapture(selection));
+            if (!_closeRequested && _capture.Options.StitchRows &&
+                !await Task.Run(_capture.TryArrangeResultInColumns))
+            {
+                StatusIcon.Glyph = CaptureIcon.Warning;
+                StatusIcon.Foreground = Brushes.Goldenrod;
+                StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Stitch_rows_failed;
+            }
         }
         finally
         {
@@ -196,13 +209,17 @@ public partial class ScrollingCaptureWindow : Window
             return;
         }
 
-        using MemoryStream stream = new();
-        EncodePng(bitmap, stream);
-        stream.Position = 0;
-
-        AvaloniaBitmap preview = new(stream);
+        // Use the BGRA pixels directly, including transparent areas in the grid.
+        AvaloniaBitmap preview = new(
+            Avalonia.Platform.PixelFormat.Bgra8888,
+            bitmap.AlphaType == SKAlphaType.Opaque ? Avalonia.Platform.AlphaFormat.Opaque : Avalonia.Platform.AlphaFormat.Premul,
+            bitmap.GetPixels(),
+            new PixelSize(bitmap.Width, bitmap.Height),
+            new Vector(96, 96),
+            bitmap.RowBytes);
         _previewBitmap?.Dispose();
         _previewBitmap = preview;
+        SetPreviewZoom(preview, 1);
         PreviewImage.Source = preview;
         PreviewScrollViewer.Offset = default;
         EmptyState.IsVisible = false;
@@ -212,6 +229,8 @@ public partial class ScrollingCaptureWindow : Window
     private void ResetPreview()
     {
         PreviewImage.Source = null;
+        PreviewImage.ClearValue(WidthProperty);
+        PreviewImage.ClearValue(HeightProperty);
         _previewBitmap?.Dispose();
         _previewBitmap = null;
         EmptyState.IsVisible = true;
@@ -349,9 +368,11 @@ public partial class ScrollingCaptureWindow : Window
         options.AutoScrollTop = AutoScrollTopInput.IsChecked == true;
         options.ScrollDelay = Value(ScrollDelayInput);
         options.ScrollMethod = (ScrollMethod)Math.Max(0, ScrollMethodInput.SelectedIndex);
-        options.ScrollAmount = Value(ScrollAmountInput);
+        options.ScrollAmount = (int)Math.Clamp(ScrollAmountInput.Value ?? options.ScrollAmount, 1, ScrollingCaptureOptions.MaxScrollAmount);
         options.ShowRegion = ShowRegionInput.IsChecked == true;
         options.AutoIgnoreBottomEdge = AutoIgnoreBottomEdgeInput.IsChecked == true;
+        options.StitchRows = StitchRowsInput.IsChecked == true;
+        options.ImagesPerColumn = (int)Math.Clamp(ImagesPerColumnInput.Value ?? options.ImagesPerColumn, 1, ScrollingCaptureOptions.ImagesPerColumnLimit);
         OptionsOverlay.IsVisible = false;
 
         try
@@ -376,6 +397,8 @@ public partial class ScrollingCaptureWindow : Window
         ScrollAmountInput.Value = options.ScrollAmount;
         ShowRegionInput.IsChecked = options.ShowRegion;
         AutoIgnoreBottomEdgeInput.IsChecked = options.AutoIgnoreBottomEdge;
+        StitchRowsInput.IsChecked = options.StitchRows;
+        ImagesPerColumnInput.Value = options.ImagesPerColumn;
         UpdateScrollAmountVisibility();
     }
 
@@ -390,6 +413,51 @@ public partial class ScrollingCaptureWindow : Window
     }
 
     private static int Value(NumericUpDown input) => (int)(input.Value ?? 0);
+
+    private void OnPreviewPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (_previewBitmap is not { } bitmap || !e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Delta.Y == 0)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        Size viewport = PreviewScrollViewer.Viewport;
+        double fit = Math.Min(viewport.Width / bitmap.Size.Width, viewport.Height / bitmap.Size.Height);
+        double minimum = fit > 0 ? Math.Min(0.1, fit) : 0.1;
+        double zoom = Math.Clamp(_previewZoom * Math.Pow(1.2, e.Delta.Y), minimum, 8);
+        if (zoom == _previewZoom)
+        {
+            return;
+        }
+
+        Point point = e.GetPosition(PreviewImage);
+        Point anchor = new(Math.Clamp(point.X, 0, PreviewImage.Bounds.Width),
+            Math.Clamp(point.Y, 0, PreviewImage.Bounds.Height));
+        Point? before = PreviewImage.TranslatePoint(anchor, PreviewScrollViewer);
+        double ratio = zoom / _previewZoom;
+        SetPreviewZoom(bitmap, zoom);
+        UpdateLayout();
+
+        if (before is { } previous && PreviewImage.TranslatePoint(new Point(anchor.X * ratio, anchor.Y * ratio),
+            PreviewScrollViewer) is { } current)
+        {
+            PreviewScrollViewer.Offset += current - previous;
+        }
+
+        if (_isPanning)
+        {
+            _panStart = e.GetPosition(PreviewScrollViewer);
+            _panStartOffset = PreviewScrollViewer.Offset;
+        }
+    }
+
+    private void SetPreviewZoom(AvaloniaBitmap bitmap, double zoom)
+    {
+        _previewZoom = zoom;
+        PreviewImage.Width = bitmap.Size.Width * zoom;
+        PreviewImage.Height = bitmap.Size.Height * zoom;
+    }
 
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
