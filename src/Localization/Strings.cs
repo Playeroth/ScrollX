@@ -11,7 +11,9 @@ internal static class Strings
     public static string ScrollMethod_PageDown => Resources.GetString(nameof(ScrollMethod_PageDown))!;
     public static string ScrollMethod_ScrollMessage => Resources.GetString(nameof(ScrollMethod_ScrollMessage))!;
     public static string ScrollingCaptureWindow_Auto_ignore_bottom_edge => Resources.GetString(nameof(ScrollingCaptureWindow_Auto_ignore_bottom_edge))!;
+    public static string ScrollingCaptureWindow_Auto_ignore_bottom_edge_tooltip => Resources.GetString(nameof(ScrollingCaptureWindow_Auto_ignore_bottom_edge_tooltip))!;
     public static string ScrollingCaptureWindow_Automatically_scroll_to_top => Resources.GetString(nameof(ScrollingCaptureWindow_Automatically_scroll_to_top))!;
+    public static string ScrollingCaptureWindow_Automatically_scroll_to_top_tooltip => Resources.GetString(nameof(ScrollingCaptureWindow_Automatically_scroll_to_top_tooltip))!;
     public static string ScrollingCaptureWindow_Cancel => Resources.GetString(nameof(ScrollingCaptureWindow_Cancel))!;
     public static string ScrollingCaptureWindow_Capture => Resources.GetString(nameof(ScrollingCaptureWindow_Capture))!;
     public static string ScrollingCaptureWindow_Capture_cancelled => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_cancelled))!;

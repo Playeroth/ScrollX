@@ -1,6 +1,10 @@
 name: Build ScrollX
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -13,4 +17,27 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - run: dotnet build ScrollX.sln --configuration Release
+      - name: Publish release package
+        run: dotnet publish src/ScrollX.csproj --configuration Release --runtime win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugSymbols=false -p:DebugType=None --output artifacts/Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScrollX-win-x64
+          path: artifacts/Release/ScrollX.exe
+
+  attach-release-asset:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ScrollX-win-x64
+          path: artifacts
+      - name: Attach package to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$env:RELEASE_TAG" artifacts/Release/ScrollX.exe --clobber
+        shell: pwsh

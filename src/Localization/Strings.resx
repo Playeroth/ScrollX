@@ -73,8 +73,14 @@
   <data name="ScrollingCaptureWindow_Auto_ignore_bottom_edge" xml:space="preserve">
     <value>Auto ignore bottom edge</value>
   </data>
+  <data name="ScrollingCaptureWindow_Auto_ignore_bottom_edge_tooltip" xml:space="preserve">
+    <value>Adjusts overlap matching to ignore changing pixels at the bottom edge, helping prevent duplicate seams.</value>
+  </data>
   <data name="ScrollingCaptureWindow_Automatically_scroll_to_top" xml:space="preserve">
     <value>Automatically scroll to top</value>
+  </data>
+  <data name="ScrollingCaptureWindow_Automatically_scroll_to_top_tooltip" xml:space="preserve">
+    <value>Scrolls the selected window to the top before capture starts.</value>
   </data>
   <data name="ScrollingCaptureWindow_Cancel" xml:space="preserve">
     <value>Cancel</value>
