@@ -1,5 +1,5 @@
 ## Fork of ShareX
-Removes every other tool, but keps Scrolling Region captures with extended features for more use.
+Removes every other tool, but keeps Scrolling Region captures with extended features for more use.
 
 Example extended features:
 - Scroll Amount: Removes limit of 'Scroll Amount' that was only until 6.
