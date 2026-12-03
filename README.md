@@ -1,3 +1,9 @@
+## Fork of ShareX
+Example extended features
+Scroll Amount: Removes limit of 'Scroll Amount' that was only until 6.
+Discord Forum Row: option to capture rows and columns of Discord forum channel seamsly without cutouts.
+Option for 'max Columns': captured stitch passing the threshold will then go to next row instead, having a horizontal look rather full vertical.
+
 # ScrollX
 
 ScrollX is a Windows app for capturing and stitching scrolling screenshots.
