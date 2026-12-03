@@ -1,4 +1,6 @@
 ## Fork of ShareX
+Removes every other tool, but keps Scrolling Region captures with extended features for more use.
+
 Example extended features:
 - Scroll Amount: Removes limit of 'Scroll Amount' that was only until 6.
 - Discord Forum Row: option to capture rows and columns of Discord forum channel seamsly without cutouts.
