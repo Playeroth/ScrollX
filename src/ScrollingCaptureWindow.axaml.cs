@@ -35,6 +35,7 @@ using Avalonia.Platform.Storage;
 using SkiaSharp;
 using System;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using AvaloniaBitmap = Avalonia.Media.Imaging.Bitmap;
@@ -60,6 +61,13 @@ public partial class ScrollingCaptureWindow : Window
     public ScrollingCaptureWindow()
     {
         InitializeComponent();
+        string? informationalVersion = typeof(ScrollingCaptureWindow).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        int revisionSeparator = informationalVersion?.LastIndexOf('+') ?? -1;
+        string buildId = revisionSeparator >= 0 && informationalVersion!.Length - revisionSeparator > 8
+            ? informationalVersion.Substring(revisionSeparator + 1, 8)
+            : typeof(ScrollingCaptureWindow).Assembly.GetName().Version?.ToString(3) ?? "unknown";
+        BuildVersionText.Text = string.Format(Localization.Strings.ScrollingCaptureWindow_Build, buildId);
         ScrollAmountInput.Maximum = ScrollingCaptureOptions.MaxScrollAmount;
         ImagesPerColumnInput.Maximum = ScrollingCaptureOptions.ImagesPerColumnLimit;
         PreviewScrollViewer.AddHandler(PointerWheelChangedEvent, OnPreviewPointerWheelChanged, RoutingStrategies.Tunnel);
