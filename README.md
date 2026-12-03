@@ -1,10 +1,11 @@
-# ScrollX
-Removes every other tool, but keeps Scrolling Region captures with extended features for more use.
+
 <p align="center">
   <img src="assets/ScrollX_Logo.png" alt="ScrollX logo" width="128">
 </p>
+<h1 align="center">ScrollX</h1>
+Removes every other tool, but keeps Scrolling Capture with extended features for more use.
 
-Example extended features:
+### Example features:
 - Scroll Amount: Removes limit of 'Scroll Amount' that was only until 6.
 - Discord Forum Row: option to capture rows and columns of Discord forum channel seamsly without cutouts.
 - Option for 'max Columns': captured stitch passing the threshold will then go to next row instead, having a horizontal look rather full vertical.
