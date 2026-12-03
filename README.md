@@ -6,7 +6,7 @@ Example extended features:
 - Discord Forum Row: option to capture rows and columns of Discord forum channel seamsly without cutouts.
 - Option for 'max Columns': captured stitch passing the threshold will then go to next row instead, having a horizontal look rather full vertical.
 - Better cancel: Right Mouse Click or ESC to cancel capture.
-- Reinforce on not auto cancel: Does not make the capture cancel itself out of nowhere despite clearly having region to scroll.
+- Reinforce on not auto cancel: Does not make the capture cancel itself out of nowhere despite clearly having region to scroll. Does not cancel if moouse is out of range either.
 
 # ScrollX
 
