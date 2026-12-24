@@ -35,7 +35,7 @@ dotnet build ScrollX.sln
 dotnet run --project src/ScrollX.csproj
 ```
 
-To publish a self-contained x64 Release build as a single executable, run:
+To publish a framework-dependent x64 Release build as a single executable (requires the .NET 10 runtime on Windows), run:
 
 ```powershell
 ./publish.ps1
