@@ -26,16 +26,21 @@ Use **Options** to adjust the scroll method, delays, and capture border. The app
 
 
 
+## Requirements
+
+- **Running `ScrollX.exe`:** Windows x64 with the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) installed (the release executable is framework-dependent).
+- **Building from source:** Windows x64 with the .NET 10 SDK installed.
+
 ## Build and run
 
-Install the .NET 10 SDK on Windows, then run these commands from the repository root.
+With the .NET 10 SDK installed on Windows, run these commands from the repository root:
 
 ```powershell
 dotnet build ScrollX.sln
 dotnet run --project src/ScrollX.csproj
 ```
 
-To publish a framework-dependent x64 Release build as a single executable (requires the .NET 10 runtime on Windows), run:
+To publish a framework-dependent x64 Release build as a single executable (~28 MB, requires the .NET 10 Runtime), run:
 
 ```powershell
 ./publish.ps1
