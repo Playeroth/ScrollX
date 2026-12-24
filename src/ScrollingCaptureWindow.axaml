@@ -416,12 +416,7 @@
                     <StackPanel x:Name="EmptyState"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                Spacing="8"
                                 IsHitTestVisible="False">
-                        <local:CaptureIcon Glyph="{x:Static local:CaptureIcon.Empty}"
-                                                FontSize="48"
-                                                Foreground="{DynamicResource Capture.Text}"
-                                                HorizontalAlignment="Center"/>
                         <TextBlock Text="{x:Static localization:Strings.ScrollingCaptureWindow_Select_scrollable_window}"
                                    FontWeight="Normal"
                                    Foreground="{DynamicResource Capture.Text}"/>
