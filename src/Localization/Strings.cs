@@ -18,6 +18,7 @@ internal static class Strings
     public static string ScrollingCaptureWindow_Capture => Resources.GetString(nameof(ScrollingCaptureWindow_Capture))!;
     public static string ScrollingCaptureWindow_Capture_cancelled => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_cancelled))!;
     public static string ScrollingCaptureWindow_Capture_failed => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_failed))!;
+    public static string ScrollingCaptureWindow_Capture_overlap_missing => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_overlap_missing))!;
     public static string ScrollingCaptureWindow_Capture_partially_successful => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_partially_successful))!;
     public static string ScrollingCaptureWindow_Capture_successful => Resources.GetString(nameof(ScrollingCaptureWindow_Capture_successful))!;
     public static string ScrollingCaptureWindow_Build => Resources.GetString(nameof(ScrollingCaptureWindow_Build))!;

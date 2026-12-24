@@ -38,6 +38,7 @@ namespace ScrollX
         public ScrollingCaptureOptions Options { get; }
         public Bitmap? Result { get; private set; }
         public bool IsCapturing => captureStop != null;
+        public bool MissedOverlap { get; private set; }
 
         private Bitmap? previousScreenshot;
         private readonly List<int> stitchedImageEnds = new();
@@ -78,6 +79,7 @@ namespace ScrollX
             captureStop = stop;
             CancellationToken token = stop.Token;
             status = ScrollingCaptureStatus.Cancelled;
+            MissedOverlap = false;
             bestMatchCount = 0;
             bestMatchIndex = 0;
             bestIgnoreBottomOffset = 0;
@@ -711,6 +713,7 @@ namespace ScrollX
                     if (bestGuess)
                     {
                         ScrollTrace.Write($"used guessed overlap after retry resultHeight={newResult.Height}");
+                        MissedOverlap = true;
                         status = ScrollingCaptureStatus.PartiallySuccessful;
                     }
                     else if (status != ScrollingCaptureStatus.PartiallySuccessful)
@@ -725,6 +728,7 @@ namespace ScrollX
             if (matchCount == 0)
             {
                 ScrollTrace.Write($"frame overlap missing after retry resultHeight={result.Height}");
+                MissedOverlap = true;
                 status = ScrollingCaptureStatus.PartiallySuccessful;
             }
 

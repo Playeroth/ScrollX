@@ -220,7 +220,9 @@ public partial class ScrollingCaptureWindow : Window
                 StatusIcon.IsVisible = true;
                 StatusIcon.Glyph = CaptureIcon.Warning;
                 StatusIcon.Foreground = Brushes.Goldenrod;
-                StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Capture_partially_successful;
+                StatusText.Text = _capture.MissedOverlap
+                    ? Localization.Strings.ScrollingCaptureWindow_Capture_overlap_missing
+                    : Localization.Strings.ScrollingCaptureWindow_Capture_partially_successful;
                 break;
             case ScrollingCaptureStatus.Successful:
                 StatusIcon.IsVisible = false;
