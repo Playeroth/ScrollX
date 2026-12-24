@@ -103,7 +103,7 @@ namespace ScrollX
                 }
 
                 bool scrollToTop = Options.AutoScrollTop;
-                const int maxQuietScrolls = 3;
+                const int maxQuietScrolls = 2;
                 using DiscordScrollEnd? discordEnd = Options.ScrollMethod == ScrollMethod.MouseWheel
                     ? DiscordScrollEnd.TryCreate(selection.Window)
                     : null;
@@ -211,7 +211,7 @@ namespace ScrollX
                                 scrolledSinceFrame = false;
                             }
 
-                            if (discordEnd != null && quietViewport && sameTarget)
+                            if (quietViewport && sameTarget)
                             {
                                 delay = Math.Min(delay, 150);
                             }
