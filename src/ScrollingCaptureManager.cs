@@ -103,7 +103,7 @@ namespace ScrollX
                 }
 
                 bool scrollToTop = Options.AutoScrollTop;
-                DiscordScrollEnd? discordEnd = Options.ScrollMethod == ScrollMethod.MouseWheel
+                using DiscordScrollEnd? discordEnd = Options.ScrollMethod == ScrollMethod.MouseWheel
                     ? DiscordScrollEnd.TryCreate(selection.Window)
                     : null;
                 ScrollTrace.Write($"capture begin method={Options.ScrollMethod} amount={Options.ScrollAmount} region={selection.Bounds.Width}x{selection.Bounds.Height} delay={Options.ScrollDelay} discordProbe={discordEnd != null}");
@@ -231,7 +231,7 @@ namespace ScrollX
         private async Task<ScrollingCaptureStatus> CaptureDiscordForumAsync(CapturePicker.Selection selection,
             Rectangle forumBounds, CancellationToken token)
         {
-            DiscordScrollEnd? scrollEnd = DiscordScrollEnd.TryCreate(selection.Window);
+            using DiscordScrollEnd? scrollEnd = DiscordScrollEnd.TryCreate(selection.Window);
             if (scrollEnd == null)
             {
                 return ScrollingCaptureStatus.ForumGridNotFound;
