@@ -93,6 +93,43 @@ internal static class NativeCapture
         return PostMessage(target, 0x020A, (nuint)wheel, (nint)coordinates);
     }
 
+    internal static bool SendWheelToPoint(nint root, Point point, int delta)
+    {
+        if (root == 0)
+        {
+            return false;
+        }
+
+        nint target = ChildWindowAt(root, point);
+        uint wheel = (uint)(ushort)delta << 16;
+        uint coordinates = ((uint)(ushort)point.Y << 16) | (ushort)point.X;
+        return PostMessage(target, 0x020A, (nuint)wheel, (nint)coordinates);
+    }
+
+    private static nint ChildWindowAt(nint root, Point screenPoint)
+    {
+        nint current = root;
+        while (true)
+        {
+            Point client = screenPoint;
+            if (!ScreenToClient(current, ref client))
+            {
+                break;
+            }
+
+            // CWP_SKIPINVISIBLE | CWP_SKIPDISABLED | CWP_SKIPTRANSPARENT
+            nint child = ChildWindowFromPointEx(current, client, 0x0007);
+            if (child == 0 || child == current)
+            {
+                break;
+            }
+
+            current = child;
+        }
+
+        return current;
+    }
+
     internal static void PressKey(byte key)
     {
         keybd_event(key, 0, 0x0001, 0);
@@ -224,6 +261,8 @@ internal static class NativeCapture
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out NativeRect rect);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
     [DllImport("user32.dll")] private static extern nint WindowFromPoint(Point point);
+    [DllImport("user32.dll")] private static extern nint ChildWindowFromPointEx(nint parent, Point point, uint flags);
+    [DllImport("user32.dll")] private static extern bool ScreenToClient(nint window, ref Point point);
     [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);

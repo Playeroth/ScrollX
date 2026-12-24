@@ -117,6 +117,23 @@ internal sealed class CapturePicker : Window
         UpdateSelectionVisuals(ScreenPoint(e.GetPosition(_surface)));
     }
 
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        int delta = (int)Math.Round(e.Delta.Y * NativeCapture.WheelDelta);
+        if (delta == 0)
+        {
+            return;
+        }
+
+        Point point = ScreenPoint(e.GetPosition(_surface));
+        nint target = _within is { } limit ? limit.Window : FindWindow(point).Handle;
+        if (NativeCapture.SendWheelToPoint(target, point, delta))
+        {
+            e.Handled = true;
+        }
+    }
+
     private void UpdateSelectionVisuals(Point point)
     {
         Rectangle bounds = DragBounds(point);
