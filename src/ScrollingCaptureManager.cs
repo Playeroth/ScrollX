@@ -103,11 +103,14 @@ namespace ScrollX
                 }
 
                 bool scrollToTop = Options.AutoScrollTop;
+                const int maxQuietScrolls = 3;
                 using DiscordScrollEnd? discordEnd = Options.ScrollMethod == ScrollMethod.MouseWheel
                     ? DiscordScrollEnd.TryCreate(selection.Window)
                     : null;
                 ScrollTrace.Write($"capture begin method={Options.ScrollMethod} amount={Options.ScrollAmount} region={selection.Bounds.Width}x{selection.Bounds.Height} delay={Options.ScrollDelay} discordProbe={discordEnd != null}");
                 int attempt = 0;
+                int quietScrolls = 0;
+                bool scrolledSinceFrame = false;
                 Point wheelTarget = selection.Cursor;
                 bool retryingFrame = false;
 
@@ -131,6 +134,8 @@ namespace ScrollX
 
                         ScrollTrace.Write($"capture paused foreground={foreground}");
                         discordEnd?.Reset();
+                        quietScrolls = 0;
+                        scrolledSinceFrame = false;
                         retryingFrame = false;
                         await Task.Delay(Options.ScrollDelay, token);
                         continue;
@@ -152,6 +157,8 @@ namespace ScrollX
                         {
                             frame.Dispose();
                             discordEnd?.Reset();
+                            quietScrolls = 0;
+                            scrolledSinceFrame = false;
                             retryingFrame = false;
                             continue;
                         }
@@ -170,16 +177,24 @@ namespace ScrollX
                             Point? currentPointer = GetScrollPoint(selection);
                             Point next = currentPointer ?? wheelTarget;
                             bool sameTarget = next == scrollPoint;
+                            if (discordEnd == null)
+                            {
+                                quietScrolls = scrolledSinceFrame && quietViewport && sameTarget
+                                    ? quietScrolls + 1
+                                    : 0;
+                            }
+
                             bool atBottom = (nativeAtBottom && sameTarget) ||
-                                discordEnd?.ShouldStop(next, quietViewport && sameTarget) == true;
+                                discordEnd?.ShouldStop(next, quietViewport && sameTarget) == true ||
+                                (discordEnd == null && quietScrolls >= maxQuietScrolls);
                             if (atBottom && Result != null)
                             {
-                                ScrollTrace.Write($"capture stopped automatically attempt={attempt} resultHeight={Result.Height}");
+                                ScrollTrace.Write($"capture stopped automatically attempt={attempt} quietScrolls={quietScrolls} resultHeight={Result.Height}");
                                 break;
                             }
 
                             bool directed = currentPointer == null;
-                            if (!directed || discordEnd != null && NativeCapture.SendWheelToWindow(selection.Window, next, -NativeCapture.WheelDelta * Options.ScrollAmount))
+                            if (!directed || NativeCapture.SendWheelToWindow(selection.Window, next, -NativeCapture.WheelDelta * Options.ScrollAmount))
                             {
                                 if (!directed)
                                 {
@@ -187,8 +202,13 @@ namespace ScrollX
                                     wheelTarget = next;
                                 }
 
+                                scrolledSinceFrame = true;
                                 discordEnd?.WheelSent();
                                 ScrollTrace.Write($"scroll sent attempt={++attempt} directed={directed} observedWheelEvents={stopInput.ObservedWheelEvents} resultHeight={Result?.Height ?? 0}");
+                            }
+                            else
+                            {
+                                scrolledSinceFrame = false;
                             }
 
                             if (discordEnd != null && quietViewport && sameTarget)
@@ -199,6 +219,8 @@ namespace ScrollX
                         else
                         {
                             discordEnd?.Reset();
+                            quietScrolls = 0;
+                            scrolledSinceFrame = false;
                             ScrollTrace.Write($"scroll skipped cancelled={token.IsCancellationRequested}");
                         }
                     }
@@ -514,8 +536,7 @@ namespace ScrollX
                     return (true, false);
                 }
 
-                quietViewport = (discordCapture || ScrollTrace.Enabled) &&
-                    ViewportDifference.Compare(previous, frame).IsQuiet;
+                quietViewport = ViewportDifference.Compare(previous, frame).IsQuiet;
                 if (discordCapture && quietViewport && Result != null)
                 {
                     frame.Dispose();
