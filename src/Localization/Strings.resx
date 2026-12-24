@@ -95,7 +95,7 @@
     <value>Capture failed</value>
   </data>
   <data name="ScrollingCaptureWindow_Capture_overlap_missing" xml:space="preserve">
-    <value>Capture partially successful — scroll step jumped too far. Try lowering Scroll amount in Options.</value>
+    <value>Capture partially successful. Scroll step jumped too far. Try lowering Scroll amount in Options.</value>
   </data>
   <data name="ScrollingCaptureWindow_Capture_partially_successful" xml:space="preserve">
     <value>Capture partially successful</value>
