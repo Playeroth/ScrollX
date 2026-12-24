@@ -53,6 +53,9 @@ public partial class ScrollingCaptureWindow : Window
     private bool _captureOperation;
     private bool _outputOperation;
     private bool _closeRequested;
+    private bool _isCropping;
+    private string _statusTextBeforeCrop = string.Empty;
+    private bool _statusIconVisibleBeforeCrop = true;
     private bool _isPanning;
     private Point _panStart;
     private Vector _panStartOffset;
@@ -71,6 +74,8 @@ public partial class ScrollingCaptureWindow : Window
         ScrollAmountInput.Maximum = ScrollingCaptureOptions.MaxScrollAmount;
         ImagesPerColumnInput.Maximum = ScrollingCaptureOptions.ImagesPerColumnLimit;
         PreviewScrollViewer.AddHandler(PointerWheelChangedEvent, OnPreviewPointerWheelChanged, RoutingStrategies.Tunnel);
+        PreviewCropOverlay.SelectionChanged += OnCropSelectionChanged;
+        KeyDown += OnWindowKeyDown;
         ScrollMethodInput.ItemsSource = new[]
         {
             Localization.Strings.ScrollMethod_MouseWheel,
@@ -134,6 +139,9 @@ public partial class ScrollingCaptureWindow : Window
                 }
             }
 
+            StatusIcon.IsVisible = true;
+            StatusIcon.Glyph = CaptureIcon.Ready;
+            StatusIcon.Foreground = Brushes.LightGray;
             StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Selection_cancelled;
         }
         catch (OperationCanceledException) when (_closeRequested)
@@ -164,6 +172,7 @@ public partial class ScrollingCaptureWindow : Window
         ResultSizeText.Text = string.Empty;
         ResetPreview();
         StatusText.Text = $"{Localization.Strings.ScrollingCaptureWindow_Capturing} {Localization.Strings.ScrollingCaptureWindow_Stop_hint}";
+        StatusIcon.IsVisible = true;
         StatusIcon.Glyph = CaptureIcon.Loading;
         StatusIcon.Foreground = Brushes.DodgerBlue;
 
@@ -173,6 +182,7 @@ public partial class ScrollingCaptureWindow : Window
             if (!_closeRequested && _capture.Options.StitchRows &&
                 !await Task.Run(_capture.TryArrangeResultInColumns))
             {
+                StatusIcon.IsVisible = true;
                 StatusIcon.Glyph = CaptureIcon.Warning;
                 StatusIcon.Foreground = Brushes.Goldenrod;
                 StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Stitch_rows_failed;
@@ -189,10 +199,11 @@ public partial class ScrollingCaptureWindow : Window
 
     private void SetCaptureControlsEnabled(bool enabled)
     {
-        CaptureButton.IsEnabled = enabled;
-        OptionsButton.IsEnabled = enabled;
-        SaveButton.IsEnabled = enabled && _capture.Result != null;
-        CopyButton.IsEnabled = enabled && _previewBitmap != null;
+        CaptureButton.IsEnabled = enabled && !_isCropping;
+        OptionsButton.IsEnabled = enabled && !_isCropping;
+        SaveButton.IsEnabled = enabled && !_isCropping && _capture.Result != null;
+        CopyButton.IsEnabled = enabled && !_isCropping && _previewBitmap != null;
+        CropButton.IsEnabled = enabled && !_isCropping && _capture.Result != null;
     }
 
     private void SetStatus(ScrollingCaptureStatus status)
@@ -200,29 +211,29 @@ public partial class ScrollingCaptureWindow : Window
         switch (status)
         {
             case ScrollingCaptureStatus.Failed:
-
+                StatusIcon.IsVisible = true;
                 StatusIcon.Glyph = CaptureIcon.Failure;
                 StatusIcon.Foreground = Brushes.IndianRed;
                 StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Capture_failed;
                 break;
             case ScrollingCaptureStatus.PartiallySuccessful:
-
+                StatusIcon.IsVisible = true;
                 StatusIcon.Glyph = CaptureIcon.Warning;
                 StatusIcon.Foreground = Brushes.Goldenrod;
                 StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Capture_partially_successful;
                 break;
             case ScrollingCaptureStatus.Successful:
-
-                StatusIcon.Glyph = CaptureIcon.Success;
-                StatusIcon.Foreground = Brushes.MediumSeaGreen;
+                StatusIcon.IsVisible = false;
                 StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Capture_successful;
                 break;
             case ScrollingCaptureStatus.Cancelled:
+                StatusIcon.IsVisible = true;
                 StatusIcon.Glyph = CaptureIcon.Ready;
                 StatusIcon.Foreground = Brushes.LightGray;
                 StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Capture_cancelled;
                 break;
             case ScrollingCaptureStatus.ForumGridNotFound:
+                StatusIcon.IsVisible = true;
                 StatusIcon.Glyph = CaptureIcon.Warning;
                 StatusIcon.Foreground = Brushes.Goldenrod;
                 StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Forum_grid_not_found;
@@ -256,6 +267,11 @@ public partial class ScrollingCaptureWindow : Window
 
     private void ResetPreview()
     {
+        if (_isCropping)
+        {
+            ExitCropMode();
+        }
+
         PreviewImage.Source = null;
         PreviewImage.ClearValue(WidthProperty);
         PreviewImage.ClearValue(HeightProperty);
@@ -264,6 +280,7 @@ public partial class ScrollingCaptureWindow : Window
         EmptyState.IsVisible = true;
         SaveButton.IsEnabled = false;
         CopyButton.IsEnabled = false;
+        CropButton.IsEnabled = false;
     }
 
     private void RestoreAndActivate()
@@ -305,6 +322,7 @@ public partial class ScrollingCaptureWindow : Window
         }
         catch (Exception ex)
         {
+            StatusIcon.IsVisible = true;
             StatusIcon.Glyph = CaptureIcon.Failure;
             StatusIcon.Foreground = Brushes.IndianRed;
             StatusText.Text = ex.Message;
@@ -349,8 +367,7 @@ public partial class ScrollingCaptureWindow : Window
             await png.CopyToAsync(stream);
         }
 
-        StatusIcon.Glyph = CaptureIcon.Success;
-        StatusIcon.Foreground = Brushes.MediumSeaGreen;
+        StatusIcon.IsVisible = false;
         StatusText.Text = string.Format(Localization.Strings.ScrollingCaptureWindow_Saved, file.Name);
     }
 
@@ -360,8 +377,7 @@ public partial class ScrollingCaptureWindow : Window
         {
             await clipboard.SetBitmapAsync(bitmap);
             await clipboard.FlushAsync();
-            StatusIcon.Glyph = CaptureIcon.Success;
-            StatusIcon.Foreground = Brushes.MediumSeaGreen;
+            StatusIcon.IsVisible = false;
             StatusText.Text = Localization.Strings.ScrollingCaptureWindow_Copied;
         }
     }
@@ -377,6 +393,118 @@ public partial class ScrollingCaptureWindow : Window
     private async void OnSaveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => await OutputAsync(SaveResultAsync);
 
     private async void OnCopyClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => await OutputAsync(CopyResultAsync);
+
+    private void OnCropClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_captureOperation || _outputOperation || _capture.Result is not { } result)
+        {
+            return;
+        }
+
+        _statusTextBeforeCrop = StatusText.Text ?? string.Empty;
+        _statusIconVisibleBeforeCrop = StatusIcon.IsVisible;
+        _isCropping = true;
+        CropButton.IsVisible = false;
+        CropActionPanel.IsVisible = true;
+        SetCaptureControlsEnabled(true);
+        StatusIcon.IsVisible = false;
+        PreviewCropOverlay.Begin(result.Width, result.Height, _previewZoom);
+    }
+
+    private void OnApplyCropClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (!_isCropping || _capture.Result is not { } source)
+        {
+            return;
+        }
+
+        SKRectI bounds = PreviewCropOverlay.Selection;
+        if (bounds.Left <= 0 && bounds.Top <= 0 &&
+            bounds.Right >= source.Width && bounds.Bottom >= source.Height)
+        {
+            ExitCropMode();
+            ResultSizeText.Text = $"{source.Width}x{source.Height}";
+            StatusText.Text = _statusTextBeforeCrop;
+            StatusIcon.IsVisible = _statusIconVisibleBeforeCrop;
+            return;
+        }
+
+        PreviewImage.Source = null;
+        _previewBitmap?.Dispose();
+        _previewBitmap = null;
+        bool changed = _capture.CropResult(bounds);
+        ExitCropMode();
+        if (_capture.Result is { } current)
+        {
+            LoadImage(current);
+            if (changed)
+            {
+                StatusIcon.IsVisible = false;
+                StatusText.Text = $"Cropped to {current.Width}x{current.Height}";
+            }
+            else
+            {
+                StatusText.Text = _statusTextBeforeCrop;
+                StatusIcon.IsVisible = _statusIconVisibleBeforeCrop;
+            }
+        }
+    }
+
+    private void OnCancelCropClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (!_isCropping)
+        {
+            return;
+        }
+
+        ExitCropMode();
+        if (_capture.Result is { } current)
+        {
+            ResultSizeText.Text = $"{current.Width}x{current.Height}";
+        }
+
+        StatusText.Text = _statusTextBeforeCrop;
+        StatusIcon.IsVisible = _statusIconVisibleBeforeCrop;
+    }
+
+    private void ExitCropMode()
+    {
+        _isCropping = false;
+        PreviewCropOverlay.End();
+        CropButton.IsVisible = true;
+        CropActionPanel.IsVisible = false;
+        SetCaptureControlsEnabled(true);
+    }
+
+    private void OnCropSelectionChanged(SKRectI selection)
+    {
+        if (!_isCropping)
+        {
+            return;
+        }
+
+        ResultSizeText.Text = $"{selection.Width}x{selection.Height}";
+        StatusText.Text = "Drag edges or corners to resize, drag inside to move, Enter to apply, Esc to cancel";
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!_isCropping || OptionsOverlay.IsVisible)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            OnApplyCropClick(sender, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            OnCancelCropClick(sender, e);
+            e.Handled = true;
+        }
+    }
 
     private void OnOptionsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -410,6 +538,7 @@ public partial class ScrollingCaptureWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            StatusIcon.IsVisible = true;
             StatusIcon.Glyph = CaptureIcon.Failure;
             StatusIcon.Foreground = Brushes.IndianRed;
             StatusText.Text = ex.Message;
@@ -494,11 +623,12 @@ public partial class ScrollingCaptureWindow : Window
         _previewZoom = zoom;
         PreviewImage.Width = bitmap.Size.Width * zoom;
         PreviewImage.Height = bitmap.Size.Height * zoom;
+        PreviewCropOverlay.UpdateZoom(zoom);
     }
 
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (PreviewImage.Source == null || !e.GetCurrentPoint(PreviewImage).Properties.IsLeftButtonPressed)
+        if (_isCropping || PreviewImage.Source == null || !e.GetCurrentPoint(PreviewImage).Properties.IsLeftButtonPressed)
         {
             return;
         }

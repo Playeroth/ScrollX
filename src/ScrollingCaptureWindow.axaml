@@ -302,7 +302,7 @@
     <Grid Background="{DynamicResource Capture.Main}">
         <Grid Margin="12,0,12,12" RowDefinitions="Auto,*,Auto" RowSpacing="8">
             <Border Grid.Row="0" Classes="tool-panel docked-top-toolbar">
-                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="6">
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="6">
                     <Button x:Name="CaptureButton"
                             Grid.Column="0"
                             Classes="compact"
@@ -332,8 +332,34 @@
                             <TextBlock Text="{x:Static localization:Strings.ScrollingCaptureWindow_Copy}"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="OptionsButton"
+                    <Button x:Name="CropButton"
                             Grid.Column="3"
+                            Classes="compact"
+                            IsEnabled="False"
+                            Click="OnCropClick">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <local:CaptureIcon Glyph="{x:Static local:CaptureIcon.Crop}"/>
+                            <TextBlock Text="Crop"/>
+                        </StackPanel>
+                    </Button>
+                    <StackPanel x:Name="CropActionPanel"
+                                Grid.Column="3"
+                                Orientation="Horizontal"
+                                Spacing="6"
+                                IsVisible="False">
+                        <Button x:Name="ApplyCropButton"
+                                Classes="compact"
+                                Click="OnApplyCropClick">
+                            <TextBlock Text="Apply Crop"/>
+                        </Button>
+                        <Button x:Name="CancelCropButton"
+                                Classes="compact"
+                                Click="OnCancelCropClick">
+                            <TextBlock Text="Cancel"/>
+                        </Button>
+                    </StackPanel>
+                    <Button x:Name="OptionsButton"
+                            Grid.Column="4"
                             Classes="compact"
                             Click="OnOptionsClick">
                         <StackPanel Orientation="Horizontal" Spacing="7">
@@ -341,7 +367,7 @@
                             <TextBlock Text="{x:Static localization:Strings.ScrollingCaptureWindow_Options}"/>
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="5"
+                    <Button Grid.Column="6"
                             Width="34"
                             Height="34"
                             MinWidth="34"
@@ -374,14 +400,17 @@
                     <ScrollViewer x:Name="PreviewScrollViewer"
                                   HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Auto">
-                        <Image x:Name="PreviewImage"
-                               Stretch="Fill"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               PointerPressed="OnPreviewPointerPressed"
-                               PointerMoved="OnPreviewPointerMoved"
-                               PointerReleased="OnPreviewPointerReleased"
-                               PointerCaptureLost="OnPreviewPointerCaptureLost"/>
+                        <Grid HorizontalAlignment="Center"
+                              VerticalAlignment="Center">
+                            <Image x:Name="PreviewImage"
+                                   Stretch="Fill"
+                                   PointerPressed="OnPreviewPointerPressed"
+                                   PointerMoved="OnPreviewPointerMoved"
+                                   PointerReleased="OnPreviewPointerReleased"
+                                   PointerCaptureLost="OnPreviewPointerCaptureLost"/>
+                            <local:CropOverlay x:Name="PreviewCropOverlay"
+                                               IsVisible="False"/>
+                        </Grid>
                     </ScrollViewer>
 
                     <StackPanel x:Name="EmptyState"
@@ -400,24 +429,25 @@
                 </Grid>
             </Border>
 
-            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-                <local:CaptureIcon x:Name="StatusIcon"
-                                        Glyph="{x:Static local:CaptureIcon.Ready}"
-                                        FontSize="17"
-                                        Foreground="{DynamicResource Capture.Text}"/>
-                <TextBlock x:Name="StatusText"
-                           Grid.Column="1"
-                           Text="{x:Static localization:Strings.ScrollingCaptureWindow_Ready}"
-                           FontWeight="Normal"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource Capture.Text}"/>
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <local:CaptureIcon x:Name="StatusIcon"
+                                            Glyph="{x:Static local:CaptureIcon.Ready}"
+                                            FontSize="17"
+                                            Foreground="{DynamicResource Capture.Text}"/>
+                    <TextBlock x:Name="StatusText"
+                               Text="{x:Static localization:Strings.ScrollingCaptureWindow_Ready}"
+                               FontWeight="Normal"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Capture.Text}"/>
+                </StackPanel>
                 <TextBlock x:Name="ResultSizeText"
-                           Grid.Column="2"
+                           Grid.Column="1"
                            FontWeight="Normal"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Capture.Text}"/>
                 <TextBlock x:Name="BuildVersionText"
-                           Grid.Column="3"
+                           Grid.Column="2"
                            FontSize="11"
                            FontWeight="Normal"
                            VerticalAlignment="Center"

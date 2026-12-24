@@ -360,6 +360,41 @@ namespace ScrollX
         }
 
         // Layout the completed image so overlap detection always works with a continuous strip.
+        public bool CropResult(SKRectI bounds)
+        {
+            if (Result is not { } source)
+            {
+                return false;
+            }
+
+            int left = Math.Clamp(bounds.Left, 0, source.Width);
+            int top = Math.Clamp(bounds.Top, 0, source.Height);
+            int right = Math.Clamp(bounds.Right, 0, source.Width);
+            int bottom = Math.Clamp(bounds.Bottom, 0, source.Height);
+            if (right - left < 1 || bottom - top < 1 ||
+                (left == 0 && top == 0 && right == source.Width && bottom == source.Height))
+            {
+                return false;
+            }
+
+            using Bitmap cropped = new();
+            if (!source.ExtractSubset(cropped, new SKRectI(left, top, right, bottom)))
+            {
+                return false;
+            }
+
+            // Copy out of the shared subset buffer so the old full bitmap can be freed immediately.
+            Bitmap standalone = cropped.Copy();
+            if (standalone == null)
+            {
+                return false;
+            }
+
+            source.Dispose();
+            Result = standalone;
+            return true;
+        }
+
         public bool TryArrangeResultInColumns()
         {
             if (Result is not { } strip || !Options.StitchRows ||
